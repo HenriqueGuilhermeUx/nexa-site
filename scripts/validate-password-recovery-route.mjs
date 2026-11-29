@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const redirects=readFileSync('_redirects','utf8');
+const netlify=readFileSync('netlify.toml','utf8');
+const recovery=readFileSync('recuperar-senha.html','utf8');
+const legacy=readFileSync('portal.html','utf8');
+const pinned='2739536c7da732fce469a41894d6ed5c8249d04c';
+assert.ok(netlify.includes('NEXA_PORTAL_COMMIT = "'+pinned+'"'));
+assert.match(redirects,/\/recuperar-senha\s+\/recuperar-senha\.html\s+200!/);
+assert.match(recovery,/id="requestForm"/);
+assert.match(recovery,/id="resetForm"/);
+assert.match(recovery,/\/auth\/forgot-password/);
+assert.match(recovery,/\/auth\/reset-password/);
+assert.match(recovery,/minlength="8"/);
+assert.match(recovery,/maxlength="6"/);
+assert.match(legacy,/href="\/recuperar-senha">Esqueci minha senha/);
+assert.doesNotMatch(recovery,/localStorage\.setItem/);
+console.log('NEXA_PASSWORD_RECOVERY_LINK_AND_OTP_ROUTE_PASS');
