@@ -127,22 +127,6 @@
   <div class="actions" style="margin-top:14px"><button class="btn secondary" onclick="pauseRecurring()">Pausar plano</button><button class="btn secondary" onclick="cancelRecurring()">Cancelar plano</button></div>
   <div id="recStatus" class="quote" aria-live="polite"></div></div></main>
 
-  <main id="aave" class="page hidden">
-    <div class="pageKicker">NEXA · AAVE V3 · POLYGON</div>
-    <h1 class="pageTitle">Entenda a Aave com sua própria carteira</h1>
-    <p class="pageSub">Conheça como funcionariam aplicações e retiradas de USDC nativo na Polygon, com confirmação individual pela Privy. Esta página é informativa: não inicia movimentações.</p>
-    <div class="card">
-      <div class="sectionKicker">MINHA DISPONIBILIDADE</div>
-      <div id="aavePilotAvailability" class="sectionTitle" role="status" aria-live="polite">Aguardando verificação segura</div>
-      <p class="pageSub">Consulta de acesso limitada ao usuário autenticado. A operação real só estará disponível após KYC, autorização operacional e verificações da carteira.</p>
-      <button id="aavePrivyHandoff" class="btn" type="button" onclick="openAavePrivyPortal()" disabled>Abrir operação na carteira Privy</button>
-    </div>
-    <div class="card">
-      <div class="sectionTitle">Como funciona</div>
-      <p class="pageSub">Quando a operação for autorizada: 1. Confira o USDC nativo e os riscos. 2. Aprove apenas o valor exato na carteira. 3. Confirme a aplicação separadamente. 4. Acompanhe aUSDC e solicite retirada quando disponível. Nenhuma dessas ações é executada nesta página.</p>
-      <p class="pageSub">Rendimento variável, riscos de contratos, liquidez, custos de gás e eventual perda de fundos. Empréstimos e amortizações permanecem indisponíveis neste piloto.</p>
-    </div>
-  </main>
 
   <main id="rewards" class="page hidden"><div class="pageKicker">REWARDS</div><h1 class="pageTitle">Nexa Rewards</h1><p class="pageSub">O Rewards via Privy Earn está em homologação por etapas. Sua carteira permanece sob sua autorização e nenhuma aplicação é feita automaticamente.</p><div class="card"><div class="sectionTitle">Turbinar meu USDC</div><p class="pageSub">Para participar quando sua conta estiver habilitada, abra o aplicativo Android Nexa. A contratação e a assinatura não estão disponíveis neste PWA.</p><p class="pageSub">Rendimento variável, risco de perda e liquidez, custos e rede devem ser revisados antes de autorizar qualquer operação.</p><a class="btn" href="/rewards.html" style="display:inline-block;text-align:center">Como funciona e riscos</a><a class="btn secondary" href="https://play.google.com/store/apps/details?id=br.com.trynexa.app" rel="noopener noreferrer" style="display:inline-block;text-align:center;margin-top:10px">Abrir aplicativo Nexa</a></div><div class="card"><div class="sectionKicker">MINHA POSIÇÃO PRIVY EARN</div><div id="rewardsPrivyPosition" class="pageSub" role="status" aria-live="polite">Abra esta seção para consultar sua posição. Nenhuma movimentação será iniciada.</div></div><div class="sectionHead"><div class="sectionKicker">HISTÓRICO</div><div class="sectionTitle">Participações anteriores (legado)</div></div><p class="pageSub">Este histórico interno não representa automaticamente a posição do vault Privy Earn. Não envie novos valores por esta página.</p><div id="rewardsList" class="list"></div></main>
 
@@ -197,42 +181,7 @@ function renderRecurring(){
  '<p class="sub">Nenhuma cobrança é iniciada por esta página sem sua autorização e confirmação do provedor.</p>';
 }
 function renderQr(addr){const q=$('walletQr');q.innerHTML='';if(addr&&window.QRCode)new QRCode(q,{text:addr,width:186,height:186})}
-function go(id){document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$(id)?.classList.remove('hidden');if(id==='assistant')void loadAssistant();if(id==='rewards')void loadRewardsPrivyV2();if(id==='aave')void loadAavePwaStatus();document.querySelectorAll('[data-main]').forEach(x=>x.classList.toggle('active',x.dataset.main===id));history.replaceState(null,'','/wallet-v148.html'+(MAIN.includes(id)?'?tab='+id:''));window.scrollTo(0,0)}
-let aavePwaPilotReady=false;
-async function loadAavePwaStatus(){
-  aavePwaPilotReady=false;
-  const button=$('aavePrivyHandoff');
-  button.disabled=true;
-  $('aavePilotAvailability').textContent='Conferindo permissão da conta…';
-  if(!token||!user?.id){
-    $('aavePilotAvailability').textContent='Entre na Nexa para consultar seu acesso.';
-    return;
-  }
-  try{
-    const response=await api('/invest-credit/aave/pilot/status',{headers:auth(false)});
-    if(response?.success!==true||response?.chainId!==137||
-       response.requiresWalletConfirmation!==true||
-       response.borrowEnabled!==false||response.repayEnabled!==false) {
-      throw Error('Aave piloto não confirmado');
-    }
-    // User eligibility is computed exclusively by the authenticated backend,
-    // never a front-end entitlement flag or a local wallet address.
-    aavePwaPilotReady=response.pilotEnabled===true;
-    $('aavePilotAvailability').textContent=aavePwaPilotReady
-      ?'Acesso piloto verificado. Continue na carteira Privy para revisar cada transação.'
-      :'Operações Aave reais ainda não habilitadas para sua conta.';
-    button.disabled=!aavePwaPilotReady;
-  }catch{
-    $('aavePilotAvailability').textContent='Consulta Aave indisponível. Nenhuma operação financeira iniciada.';
-  }
-}
-function openAavePrivyPortal(){
-  if(!aavePwaPilotReady||!token)return msg('Aave ainda não autorizado para sua conta.');
-  // Existing SAME-ORIGIN Nexa React/Privy portal. No keys, access tokens,
-  // wallet addresses, transaction metadata or signatures in the URL.
-  location.href='/portal/';
-}
-
+function go(id){document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$(id)?.classList.remove('hidden');if(id==='assistant')void loadAssistant();if(id==='rewards')void loadRewardsPrivyV2();document.querySelectorAll('[data-main]').forEach(x=>x.classList.toggle('active',x.dataset.main===id));history.replaceState(null,'','/wallet-v148.html'+(MAIN.includes(id)?'?tab='+id:''));window.scrollTo(0,0)}
 function selectAsset(a){$('assetSymbol').value=a;go('assets')}
 async function findRecipient(){try{const u=$('sendUsername').value.replace('@','').trim().toLowerCase();if(!u)throw new Error('Digite um @username.');const d=await api('/user/by-username/'+encodeURIComponent(u),{headers:auth(false)});recipient=d.user;if(!recipient)throw new Error('Usuário Nexa não encontrado.');$('recipient').innerHTML='<b>Usuário confirmado</b><div class="sub">'+escapeHtml(recipient.fullName||recipient.handle||('@'+recipient.username))+' · '+escapeHtml(recipient.handle||('@'+recipient.username))+'</div>';$('recipient').classList.remove('hidden')}catch(e){recipient=null;msg(e.message)}}
 async function sendInternal(){try{const receiverUsername=(recipient?.username||$('sendUsername').value.replace('@','')).trim();const amountUsdc=num($('sendAmount').value);if(!receiverUsername)throw new Error('Verifique o @username antes de continuar.');if(amountUsdc<=0)throw new Error('Informe um valor USDC válido.');const d=await api('/wallet-v15/transfer/onchain-direct/prepare',{method:'POST',headers:auth(true),body:JSON.stringify({receiverUsername,amountUsdc})});const receiver=d.receiver||{};walletTransferAction={type:'direct-transfer',receiverUsername:receiver.username||receiverUsername,amountUsdc};$('recipient').innerHTML='<b>REVISÃO · '+fmt(amountUsdc,8)+' USDC</b><div class="sub">Destinatário: @'+escapeHtml(receiver.username||receiverUsername)+'</div><div class="sub" style="margin-top:7px">A Nexa confirmou a wallet destinatária. O envio sai da sua própria wallet somente depois da sua autorização Privy.</div><button class="btn" style="margin-top:12px" onclick="authorizeDirectTransfer()">Autorizar na wallet Privy</button>';$('recipient').classList.remove('hidden');msg('Transferência Wallet‑First preparada. Revise e autorize com sua própria wallet Privy.')}catch(e){msg(e.message)}}
