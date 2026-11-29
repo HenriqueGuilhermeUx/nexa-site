@@ -15,7 +15,7 @@ for (const [name, source] of [['Wallet PWA', wallet], ['archived portal', archiv
   assert.match(source, /\/rewards\/positions/, name + ' should retain legacy history reads');
   assert.match(source, /Privy Earn/, name + ' should explain current provider');
 }
-assert.doesNotMatch(wallet, /onclick="go\('aave'\)"/, 'Direct Aave is no longer marketed in Wallet');
+assert.doesNotMatch(wallet, /\baave\b/i, 'Deprecated Aave product must not be present in PWA public HTML or JavaScript');
 assert.match(wallet, /\/rewards\.html/);
 assert.match(wallet, /\/explorar\.html/);
 assert.match(archivedPortal, /id="rewardBtn"[^>]+disabled/, 'legacy form stays inactive');
