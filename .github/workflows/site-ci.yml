@@ -44,6 +44,8 @@ jobs:
         run: node scripts/validate-agentics-commercial.mjs
       - name: Verify Maya Agentics Premium benefits contract is informative and fail-closed
         run: node --test scripts/smoke-maya-agentics-benefits-pwa.mjs
+      - name: Validate customer-first Pix choices and unchanged financial authorization
+        run: node scripts/validate-first-pix-pwa.mjs
       - name: Validate required pages
         run: |
           test -s index.html
