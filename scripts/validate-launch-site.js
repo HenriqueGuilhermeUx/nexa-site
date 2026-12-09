@@ -38,8 +38,8 @@ assert.match(early, /referralCode/);
 assert.match(early, /lista não abre conta/i);
 assert.doesNotMatch(early, /cashback|ganhe USDC|rendimento garantido/i);
 
-assert.match(pj, /1,49%/);
-assert.match(pj, /2,49%/);
+assert.match(pj, /3,99%/);
+assert.match(pj, /3,99%/);
 assert.match(pj, /R\$ 0,99/);
 assert.match(pj, /R\$ 50\.000,00/);
 assert.match(pj, /liquidação real/i);

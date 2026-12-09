@@ -156,7 +156,7 @@
           <h2 class="text-3xl font-black mt-2 mb-2">Como receber</h2>
           <p class="text-slate-400 mb-5">A taxa muda conforme a forma de liquidação. A configuração vale para as próximas cobranças.</p>
           <label class="block text-sm text-slate-300 mb-2">Moeda de liquidação</label>
-          <select id="settlementMode" class="w-full p-4 rounded-2xl mb-3" onchange="updateFeePreview()"><option value="USDC">USDC — taxa 1,49%</option><option value="BRL">BRL/Pix — taxa 2,49%</option></select>
+          <select id="settlementMode" class="w-full p-4 rounded-2xl mb-3" onchange="updateFeePreview()"><option value="USDC">USDC — taxa 3,99%</option><option value="BRL">BRL/Pix — taxa 3,99%</option></select>
           <label class="block text-sm text-slate-300 mb-2">Destino do USDC</label>
           <select id="settlementWalletMode" class="w-full p-4 rounded-2xl mb-3" onchange="toggleExternalWallet()"><option value="NEXA_WALLET">Carteira Nexa/Privy vinculada</option><option value="EXTERNAL_WALLET">Outra carteira 0x</option></select>
           <input id="externalWallet" class="hidden w-full p-4 rounded-2xl mb-3" placeholder="0x...">
@@ -336,7 +336,7 @@
     }catch(e){notice(e.message,'bad')}}
 
     function toggleExternalWallet(){$('externalWallet').classList.toggle('hidden',$('settlementWalletMode').value!=='EXTERNAL_WALLET')}
-    function updateFeePreview(){const mode=$('settlementMode').value;$('merchantFee').textContent=mode==='BRL'?'2,49%':'1,49%'}
+    function updateFeePreview(){$('merchantFee').textContent='3,99%'}
     async function updateSettings(){try{const payload={settlementCurrency:$('settlementMode').value,settlementWalletMode:$('settlementWalletMode').value,externalWalletAddress:$('externalWallet').value.trim(),pixKey:$('pixKey').value.trim(),settlementAuto:false};const data=await api('/merchant/settings',{method:'PUT',body:JSON.stringify(payload)});show(data);notice('Configurações atualizadas.','ok');lastQuote=null;$('quoteBox').classList.add('hidden');$('generateBtn').classList.add('hidden');await loadDashboard()}catch(e){notice(e.message,'bad');show(e.data||e.message)}}
 
     function renderQuote(q){const usdcMode=q.settlementCurrency==='USDC';$('quoteBox').innerHTML='<div class="flex justify-between gap-3"><div><p class="text-slate-400 text-sm">Cliente paga</p><b class="text-2xl">'+brl(q.chargeAmountBrl)+'</b></div><span class="pill info">Estimativa</span></div><div class="grid grid-cols-2 gap-3 mt-4 text-sm"><div><span class="text-slate-400">Taxa Nexa</span><b class="block">'+brl(q.fees.serviceFeeBrl)+' ('+q.fees.serviceFeePercent+'%)</b></div><div><span class="text-slate-400">Empresa recebe</span><b class="block">'+(usdcMode?usdc(q.merchant.estimatedUsdc)+' USDC estimados':brl(q.merchant.estimatedBrl))+'</b></div></div><p class="text-xs text-amber-200 mt-4">'+(usdcMode?'O USDC exibido é uma estimativa. O valor final será o USDC líquido realmente comprado com '+brl(q.merchant.brlPurchaseBudget)+'.':'O valor final depende da confirmação do Pix e do custo real do Pix Out.')+'</p>';$('quoteBox').classList.remove('hidden');$('generateBtn').classList.remove('hidden')}
