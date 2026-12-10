@@ -31,3 +31,7 @@ https://wallet.trynexa.com.br/recuperar-senha.html https://trynexa.com.br/recupe
 /admin/  /admin.html  200!
 /docs  https://nexa-backend-p2u0.onrender.com/docs  200!
 /api/v1/*  https://nexa-backend-p2u0.onrender.com/api/v1/:splat  200!
+
+# Pro aposentado em 10/12/2026 — plano Pro R$ 99 não existe mais; preço vigente em /pj.html.
+/pro.html  /pj.html  301!
+/pro  /pj.html  301!
