@@ -182,7 +182,21 @@ function renderRecurring(){
  '<p class="sub">Nenhuma cobrança é iniciada por esta página sem sua autorização e confirmação do provedor.</p>';
 }
 function renderQr(addr){const q=$('walletQr');q.innerHTML='';if(addr&&window.QRCode)new QRCode(q,{text:addr,width:186,height:186})}
-function go(id){document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$(id)?.classList.remove('hidden');if(id==='assistant')void loadAssistant();if(id==='rewards')void loadRewardsPrivyV2();if(id==='deposit')void loadPixEntryReadiness();document.querySelectorAll('[data-main]').forEach(x=>x.classList.toggle('active',x.dataset.main===id));history.replaceState(null,'','/wallet-v148.html'+(MAIN.includes(id)?'?tab='+id:''));window.scrollTo(0,0)}
+/**
+ * Telemetry is emitted only after the real, authenticated deposit screen is
+ * displayed. Merely opening a public guide is not a deposit-screen view.
+ * Never send amounts, addresses, wallet identifiers or financial-success claims.
+ */
+async function reportActualDepositScreen(){
+ if(!token||!user?.id||!window.crypto||typeof window.crypto.randomUUID!=='function')return;
+ try{
+  await fetch(API+'/deposit-journey/event',{
+   method:'POST',headers:auth(true),cache:'no-store',
+   body:JSON.stringify({stage:'deposit_screen_opened',eventId:window.crypto.randomUUID()})
+  });
+ }catch{/* Analytics must never affect onboarding or financial actions. */}
+}
+function go(id){document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$(id)?.classList.remove('hidden');if(id==='assistant')void loadAssistant();if(id==='rewards')void loadRewardsPrivyV2();if(id==='deposit'){void loadPixEntryReadiness();void reportActualDepositScreen();}document.querySelectorAll('[data-main]').forEach(x=>x.classList.toggle('active',x.dataset.main===id));history.replaceState(null,'','/wallet-v148.html'+(MAIN.includes(id)?'?tab='+id:''));window.scrollTo(0,0)}
 function selectAsset(a){$('assetSymbol').value=a;go('assets')}
 async function findRecipient(){try{const u=$('sendUsername').value.replace('@','').trim().toLowerCase();if(!u)throw new Error('Digite um @username.');const d=await api('/user/by-username/'+encodeURIComponent(u),{headers:auth(false)});recipient=d.user;if(!recipient)throw new Error('Usuário Nexa não encontrado.');$('recipient').innerHTML='<b>Usuário confirmado</b><div class="sub">'+escapeHtml(recipient.fullName||recipient.handle||('@'+recipient.username))+' · '+escapeHtml(recipient.handle||('@'+recipient.username))+'</div>';$('recipient').classList.remove('hidden')}catch(e){recipient=null;msg(e.message)}}
 async function sendInternal(){try{const receiverUsername=(recipient?.username||$('sendUsername').value.replace('@','')).trim();const amountUsdc=num($('sendAmount').value);if(!receiverUsername)throw new Error('Verifique o @username antes de continuar.');if(amountUsdc<=0)throw new Error('Informe um valor USDC válido.');const d=await api('/wallet-v15/transfer/onchain-direct/prepare',{method:'POST',headers:auth(true),body:JSON.stringify({receiverUsername,amountUsdc})});const receiver=d.receiver||{};walletTransferAction={type:'direct-transfer',receiverUsername:receiver.username||receiverUsername,amountUsdc};$('recipient').innerHTML='<b>REVISÃO · '+fmt(amountUsdc,8)+' USDC</b><div class="sub">Destinatário: @'+escapeHtml(receiver.username||receiverUsername)+'</div><div class="sub" style="margin-top:7px">A Nexa confirmou a wallet destinatária. O envio sai da sua própria wallet somente depois da sua autorização Privy.</div><button class="btn" style="margin-top:12px" onclick="authorizeDirectTransfer()">Autorizar na wallet Privy</button>';$('recipient').classList.remove('hidden');msg('Transferência Wallet‑First preparada. Revise e autorize com sua própria wallet Privy.')}catch(e){msg(e.message)}}
