@@ -48,7 +48,12 @@ jobs:
               && now.includes('NEXA_PORTAL_COMMIT = "c1aaa2673bd8797baee33b95268700ee54cbea93"');
             const recoveryPinChange = old.includes('NEXA_PORTAL_COMMIT = "c1aaa2673bd8797baee33b95268700ee54cbea93"')
               && now.includes('NEXA_PORTAL_COMMIT = "2739536c7da732fce469a41894d6ed5c8249d04c"');
-            const expected = recoveryPinChange
+            const whatsappSecurityPinChange = old.includes('NEXA_PORTAL_COMMIT = "2739536c7da732fce469a41894d6ed5c8249d04c"')
+              && now.includes('NEXA_PORTAL_COMMIT = "4591e7cfbc73a4c8bf149e529a06389f293b511a"');
+            const expected = whatsappSecurityPinChange
+              ? old.replace('NEXA_PORTAL_COMMIT = "2739536c7da732fce469a41894d6ed5c8249d04c"',
+                  'NEXA_PORTAL_COMMIT = "4591e7cfbc73a4c8bf149e529a06389f293b511a"')
+              : recoveryPinChange
               ? old.replace('NEXA_PORTAL_COMMIT = "c1aaa2673bd8797baee33b95268700ee54cbea93"',
                   'NEXA_PORTAL_COMMIT = "2739536c7da732fce469a41894d6ed5c8249d04c"')
               : rewardsPinChange
@@ -68,7 +73,7 @@ jobs:
           node scripts/validate-unified-nexa.mjs
       - name: Compile exact new portal alongside unchanged Global app
         env:
-          NEXA_PORTAL_COMMIT: 2739536c7da732fce469a41894d6ed5c8249d04c
+          NEXA_PORTAL_COMMIT: 4591e7cfbc73a4c8bf149e529a06389f293b511a
           NEXA_GLOBAL_APP_COMMIT: a930c2438691e3b2026fa0a5a5e9a9b9d8ec1499
         run: node scripts/build-site.mjs
       - name: Validate compiled portal safety
@@ -76,6 +81,7 @@ jobs:
           test -s portal/index.html
           test -s global-app/index.html
           grep -R -q 'Esqueci minha senha' portal/assets
+          grep -R -q 'Segurança da conta' portal/assets
           grep -R -q '/payment/user' portal/assets
           grep -R -q 'direct-settlement/wallet/link' portal/assets
           ! grep -R -E 'PRIVY_APP_SECRET|MASTER_WALLET_PRIVATE_KEY|/user/link-privy-wallet' portal
