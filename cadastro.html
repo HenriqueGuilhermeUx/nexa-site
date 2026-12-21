@@ -1,13 +1,49 @@
 <!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Cadastro | Nexa</title><script src="https://cdn.tailwindcss.com"></script>
+<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Lista de espera | Nexa</title><script src="https://cdn.tailwindcss.com"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>body{font-family:'Inter',system-ui,sans-serif}.gradient-bg{background:linear-gradient(135deg,#0F172A 0%,#1E293B 100%)}.cta-glow{box-shadow:0 0 40px rgba(99,102,241,.35)}</style>
 <script>const API_URL='https://nexa-backend-p2u0.onrender.com/api/v1';</script>  <script src="/attribution.js" defer></script>
+<script src="/signup-mode.js"></script>
 </head>
 <body class="gradient-bg text-white min-h-screen">
   <div class="min-h-screen flex items-center justify-center px-4 py-10">
-    <form id="cadastroForm" class="w-full max-w-md bg-slate-900/90 border border-white/10 p-8 rounded-2xl shadow-2xl">
+
+    <!-- Lista de espera (21/12/2026): abertura de contas pausada até janeiro.
+         Visível por padrão (fail-closed); o formulário de abertura abaixo só
+         aparece com sinal explícito de cadastro aberto. Ver /signup-mode.js
+         e docs/lista-espera-nexa.md. Sem CPF, senha, KYC ou wallet aqui. -->
+    <form id="waitlistForm" class="w-full max-w-md bg-slate-900/90 border border-white/10 p-8 rounded-2xl shadow-2xl" novalidate>
+      <a href="/" class="inline-flex items-center gap-3 mb-8"><span class="w-10 h-10 bg-indigo-500 rounded-xl flex items-center justify-center font-bold text-xl">N</span><span class="text-xl font-bold">Nexa</span></a>
+      <h1 class="text-3xl font-extrabold mb-2">Abertura de contas pausada até janeiro</h1>
+      <p class="text-slate-300 mb-2">Estamos concluindo a integração com nosso parceiro financeiro e pausamos a abertura de novas contas. Entre na lista de espera e avisamos quando abrir — sem data exata prometida e sem nenhuma garantia de aprovação.</p>
+      <p class="text-xs text-slate-400 mb-6">Entrar na lista não cria conta, não pede CPF, senha ou documentos e não envolve depósito. Quando a abertura voltar, a verificação de identidade continua sendo exigida antes de operar.</p>
+      <label class="block text-sm text-slate-300 mb-2" for="wlName">Nome</label>
+      <input id="wlName" name="name" required autocomplete="name" maxlength="120" class="w-full mb-4 p-3 rounded-lg bg-slate-800 border border-white/10 outline-none focus:border-indigo-500" placeholder="Seu nome">
+      <label class="block text-sm text-slate-300 mb-2" for="wlEmail">E-mail</label>
+      <input id="wlEmail" name="email" type="email" required autocomplete="email" maxlength="254" class="w-full mb-4 p-3 rounded-lg bg-slate-800 border border-white/10 outline-none focus:border-indigo-500" placeholder="voce@email.com">
+      <label class="block text-sm text-slate-300 mb-2" for="wlPhone">Telefone (opcional)</label>
+      <input id="wlPhone" name="phone" type="tel" autocomplete="tel" maxlength="32" class="w-full mb-4 p-3 rounded-lg bg-slate-800 border border-white/10 outline-none focus:border-indigo-500" placeholder="(11) 99999-9999">
+      <!-- Honeypot anti-bot: humanos não veem nem preenchem. -->
+      <div aria-hidden="true" style="position:absolute;left:-9999px;top:-9999px;height:0;overflow:hidden">
+        <label>Não preencha<input id="wlCompany" name="company" tabindex="-1" autocomplete="off"></label>
+      </div>
+      <label class="flex items-start gap-3 text-sm text-slate-300 mb-5" for="wlConsent">
+        <input id="wlConsent" type="checkbox" required class="mt-1">
+        <span>Autorizo a Nexa a guardar meu nome, e-mail e telefone (se informado) para me avisar da reabertura, conforme a <a class="text-cyan-300 underline" href="/privacidade">Política de Privacidade</a>. Posso pedir a remoção quando quiser.</span>
+      </label>
+      <div id="wlTurnstile" class="mb-4"></div>
+      <button id="wlSubmitBtn" class="w-full bg-indigo-500 hover:bg-indigo-600 p-3 rounded-lg font-bold cta-glow">Entrar na lista de espera</button>
+      <p id="wlMsg" class="mt-4 text-sm text-center" aria-live="polite"></p>
+      <p class="mt-6 text-sm text-slate-400 text-center">Já tem conta? <a class='text-indigo-400 hover:text-indigo-300' href='/portal/'>Entrar</a></p>
+    </form>
+    <section id="waitlistSuccess" hidden class="w-full max-w-md bg-slate-900/90 border border-white/10 p-8 rounded-2xl shadow-2xl text-center">
+      <a href="/" class="inline-flex items-center gap-3 mb-8"><span class="w-10 h-10 bg-indigo-500 rounded-xl flex items-center justify-center font-bold text-xl">N</span><span class="text-xl font-bold">Nexa</span></a>
+      <h1 class="text-3xl font-extrabold mb-2">Você está na lista.</h1>
+      <p class="text-slate-300 mb-6">Avisamos quando abrir. Nenhuma conta foi criada e nada precisa ser depositado.</p>
+      <p class="text-sm text-slate-400">Já tem conta? <a class='text-indigo-400 hover:text-indigo-300' href='/portal/'>Entrar</a></p>
+    </section>
+    <form id="cadastroForm" hidden class="w-full max-w-md bg-slate-900/90 border border-white/10 p-8 rounded-2xl shadow-2xl">
       <a href="/" class="inline-flex items-center gap-3 mb-8"><span class="w-10 h-10 bg-indigo-500 rounded-xl flex items-center justify-center font-bold text-xl">N</span><span class="text-xl font-bold">Nexa</span></a>
       <h1 class="text-3xl font-extrabold mb-2">Abra sua conta Nexa</h1>
       <p class="text-slate-300 mb-2">1. Crie seu acesso. &nbsp;2. Ative sua carteira individual no aplicativo Nexa com o mesmo e-mail. &nbsp;3. Faça a verificação de identidade Didit antes de operar.</p><p class="text-xs text-slate-400 mb-6">A verificação é necessária antes de operações financeiras. A escolha de realizar depósitos é sempre sua.</p>
@@ -52,7 +88,14 @@ document.getElementById('cadastroForm').addEventListener('submit', async (e) => 
     if(res.status===400 && payload.attribution && /attribution/i.test(JSON.stringify(data.message||''))){
       delete payload.attribution; res=await register(payload); data=await res.json().catch(()=>({}));
     }
-    if(!res.ok) throw new Error(Array.isArray(data.message)?data.message.join(', '):(data.message || 'Não foi possível criar a conta'));
+    if(!res.ok){
+      const rawMessage=Array.isArray(data.message)?data.message.join(', '):String(data.message||data.error||'');
+      if(res.status===403||res.status===409||/waitlist|lista de espera|pausad|signups?[_ ]?(disabled|paused|closed)/i.test(rawMessage+' '+String(data.code||''))){
+        if(window.nexaShowWaitlist) window.nexaShowWaitlist('A abertura de contas está pausada até janeiro. Entre na lista de espera e avisamos quando abrir.');
+        btn.disabled=false; return;
+      }
+      throw new Error(rawMessage || 'Não foi possível criar a conta');
+    }
     localStorage.setItem('nexa_access_token', data.accessToken);
     localStorage.setItem('nexa_refresh_token', data.refreshToken);
     localStorage.setItem('nexa_user', JSON.stringify(data.user));
@@ -92,4 +135,195 @@ document.getElementById('cadastroForm').addEventListener('submit', async (e) => 
     msg.textContent=err.message; msg.className='mt-4 text-sm text-center text-red-400'; btn.disabled=false;
   }
 });
-</script></body></html>
+</script><script>
+(function () {
+  'use strict';
+  var form = document.getElementById('waitlistForm');
+  var registerForm = document.getElementById('cadastroForm');
+  var success = document.getElementById('waitlistSuccess');
+  var msg = document.getElementById('wlMsg');
+  var btn = document.getElementById('wlSubmitBtn');
+  var turnstileToken = '';
+
+  function showWaitlist() {
+    form.hidden = false;
+    registerForm.hidden = true;
+  }
+  function showRegister() {
+    form.hidden = true;
+    success.hidden = true;
+    registerForm.hidden = false;
+    document.title = 'Cadastro | Nexa';
+  }
+  // Exposto p/ o handler de abertura: se o backend recusar por pausa,
+  // volta para a lista em vez de mostrar erro seco.
+  window.nexaShowWaitlist = function (text) {
+    showWaitlist();
+    if (text) {
+      msg.textContent = text;
+      msg.className = 'mt-4 text-sm text-center text-amber-300';
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  if (window.NEXA_SIGNUP) {
+    window.NEXA_SIGNUP.resolveSignupMode().then(function (mode) {
+      if (mode === 'open') showRegister();
+      else showWaitlist();
+    });
+  }
+
+  // Turnstile só quando houver site key configurada em /signup-mode.js.
+  var siteKey =
+    window.NEXA_SIGNUP && window.NEXA_SIGNUP.config.TURNSTILE_SITE_KEY;
+  if (siteKey) {
+    var script = document.createElement('script');
+    script.src =
+      'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.async = true;
+    script.onload = function () {
+      try {
+        window.turnstile.render('#wlTurnstile', {
+          sitekey: siteKey,
+          callback: function (token) { turnstileToken = token; },
+          'expired-callback': function () { turnstileToken = ''; },
+          'error-callback': function () { turnstileToken = ''; },
+        });
+      } catch (e) { /* backend decide se exige */ }
+    };
+    document.head.appendChild(script);
+  }
+
+  function utmFromUrl() {
+    var params = new URLSearchParams(window.location.search);
+    var utm = {};
+    ['source', 'medium', 'campaign', 'content', 'term'].forEach(function (key) {
+      var value = (params.get('utm_' + key) || '').trim().slice(0, 160);
+      if (value) utm[key] = value;
+    });
+    var ref = (params.get('ref') || params.get('origem') || '').trim().slice(0, 120);
+    return { utm: utm, ref: ref };
+  }
+
+  function fail(text) {
+    msg.textContent = text;
+    msg.className = 'mt-4 text-sm text-center text-red-400';
+    btn.disabled = false;
+  }
+
+  function errorText(status, data) {
+    var raw = Array.isArray(data && data.message)
+      ? data.message.join(', ')
+      : String((data && (data.message || data.error)) || '');
+    if (status === 429) {
+      return 'Muitas tentativas em pouco tempo. Aguarde alguns minutos e tente de novo.';
+    }
+    if (/disposable|descart|tempor[aá]ri|throwaway/i.test(raw)) {
+      return 'Use um e-mail permanente — endereços descartáveis não entram na lista.';
+    }
+    if (/turnstile|captcha|verifica[cç][aã]o anti/i.test(raw)) {
+      return 'Complete a verificação de segurança e tente de novo.';
+    }
+    if (/consent|lgpd/i.test(raw)) {
+      return 'É preciso autorizar o uso dos seus dados para entrar na lista.';
+    }
+    if (raw && raw.length <= 240) return raw;
+    return 'Não foi possível entrar na lista agora. Tente de novo em instantes.';
+  }
+
+  function postWaitlist(payload) {
+    var headers = { 'Content-Type': 'application/json' };
+    // Backend lê o captcha do header, não do corpo (DTO rejeita extras).
+    if (turnstileToken) headers['x-captcha-token'] = turnstileToken;
+    return fetch(API_URL + '/waitlist', {
+      method: 'POST',
+      headers: headers,
+      body: JSON.stringify(payload),
+    }).then(function (res) {
+      return res
+        .json()
+        .catch(function () { return {}; })
+        .then(function (data) { return { status: res.status, ok: res.ok, data: data }; });
+    });
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = document.getElementById('wlName').value.trim();
+    var email = document.getElementById('wlEmail').value.trim().toLowerCase();
+    var phone = document.getElementById('wlPhone').value.trim();
+    var consent = document.getElementById('wlConsent').checked;
+
+    // Honeypot preenchido = bot: sucesso genérico sem enviar nada.
+    if (document.getElementById('wlCompany').value) {
+      form.hidden = true;
+      success.hidden = false;
+      return;
+    }
+    if (name.length < 2) return fail('Informe seu nome.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return fail('Informe um e-mail válido.');
+    }
+    if (!consent) {
+      return fail('É preciso autorizar o uso dos seus dados para entrar na lista.');
+    }
+    if (siteKey && !turnstileToken) {
+      return fail('Complete a verificação de segurança e tente de novo.');
+    }
+
+    btn.disabled = true;
+    msg.textContent = 'Entrando na lista...';
+    msg.className = 'mt-4 text-sm text-center text-slate-300';
+
+    var origin = utmFromUrl();
+    // Contrato do backend (JoinWaitlistDto, extras rejeitados):
+    // {fullName, email, phone?, consent, consentVersion?, origin?,
+    //  attribution?}. UTM vai dentro de attribution (mesmo formato do
+    // cadastro, via /attribution.js).
+    var core = {
+      fullName: name,
+      email: email,
+      consent: true,
+      consentVersion: 'waitlist-lgpd-v1',
+    };
+    if (phone) core.phone = phone;
+    var payload = Object.assign({}, core, {
+      origin: (origin.ref || 'site-lista-espera').slice(0, 80),
+    });
+    try {
+      var attribution = window.nexaAttribution && window.nexaAttribution();
+      if (!attribution && Object.keys(origin.utm).length) {
+        attribution = {
+          lastTouch: Object.assign({}, origin.utm, {
+            landingPath: window.location.pathname,
+          }),
+        };
+      }
+      if (attribution) payload.attribution = attribution;
+    } catch (err) { /* origem é opcional */ }
+
+    postWaitlist(payload)
+      .then(function (result) {
+        // Backend com DTO mais estrito que o contrato assumido: repete só
+        // com o núcleo (nome/e-mail/telefone/consentimento), uma vez.
+        var raw = JSON.stringify((result.data && result.data.message) || '');
+        var keepError = /disposable|descart|turnstile|captcha/i.test(raw);
+        if (result.status === 400 && !keepError && payload !== core) {
+          return postWaitlist(Object.assign({}, core));
+        }
+        return result;
+      })
+      .then(function (result) {
+        if (!result.ok) return fail(errorText(result.status, result.data));
+        // Sucesso sempre genérico: não revela se o e-mail já estava na lista.
+        form.hidden = true;
+        success.hidden = false;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      })
+      .catch(function () {
+        fail('Sem conexão com o servidor agora. Tente de novo em instantes.');
+      });
+  });
+})();
+</script>
+</body></html>

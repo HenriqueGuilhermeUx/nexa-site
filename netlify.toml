@@ -141,6 +141,28 @@
   status = 200
   force = true
 
+# Lista de espera (21/12/2026): mesma página do cadastro, que mostra a
+# lista enquanto a abertura estiver pausada. Ver docs/lista-espera-nexa.md.
+[[redirects]]
+  from = "/lista-espera"
+  to = "/cadastro.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/lista-espera/"
+  to = "/cadastro.html"
+  status = 200
+  force = true
+
+# Admin da lista de espera: página standalone p/ não conflitar com a PR #123
+# (admin P0). Login próprio, token só em memória.
+[[redirects]]
+  from = "/admin/lista-espera"
+  to = "/admin-waitlist.html"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/cadastro/"
   to = "/cadastro.html"

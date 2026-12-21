@@ -83,16 +83,18 @@ assert.match(index,/href="\/wallet">Conhecer a Nexa Wallet<\/a>/);
 assert.match(index,/Privy, USDC, Pix e conexões/);
 assert.match(index,/Uma marca\. Experiências especializadas/);
 assert.match(index,/wallet\.trynexa\.com\.br está em preparação/);
-for(const url of ['/portal/','/cadastro','/pj','/agentics','/global','/identity','/primeiros-nexa','/privacidade','/termos','/lgpd','/suporte']){
+// Abertura pausada até janeiro (21/12/2026): destino público é a lista
+// de espera; /cadastro segue existindo como rota (mesma página).
+for(const url of ['/portal/','/lista-espera','/pj','/agentics','/global','/identity','/primeiros-nexa','/privacidade','/termos','/lgpd','/suporte']){
  assert.ok(index.includes('href="'+url+'"'),'Missing legacy or public destination: '+url);
 }
 assert.match(wallet,/<title>Nexa Wallet — Sua carteira\. Seus ativos\.<\/title>/);
 assert.match(wallet,/href="https:\/\/trynexa\.com\.br\/portal"/);
-assert.match(wallet,/href="https:\/\/trynexa\.com\.br\/cadastro"/);
+assert.match(wallet,/href="https:\/\/trynexa\.com\.br\/lista-espera"/);
 assert.equal((wallet.match(/href="https:\/\/trynexa\.com\.br\/portal"/g)||[]).length,2);
-assert.equal((wallet.match(/href="https:\/\/trynexa\.com\.br\/cadastro"/g)||[]).length,3);
+assert.equal((wallet.match(/href="https:\/\/trynexa\.com\.br\/lista-espera"/g)||[]).length,3);
 assert.doesNotMatch(wallet,/href="\/(portal|cadastro)"/);
-assert.match(wallet,/Durante a homologação do novo domínio Wallet/);
+assert.match(wallet,/abertura de novas contas está pausada até janeiro/i);
 assert.ok(!wallet.includes('window.location')&&!wallet.includes('localStorage.')&&!wallet.includes('sessionStorage.'),
  'Marketing landing cannot transfer session or auto-redirect between origins');
 assert.match(wallet,/Pix → USDC/);
