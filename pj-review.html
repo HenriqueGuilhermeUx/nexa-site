@@ -19,7 +19,7 @@ article strong{font-size:19px}article p{color:#b1bdd0;overflow-wrap:anywhere}.no
 <body><main>
 <header><strong>N · NEXA PJ</strong><nav class="row"><a href="/admin">Control Center</a><a href="/pj">Site Nexa PJ</a></nav></header>
 <h1>Aprovações empresariais</h1>
-<p class="muted">A análise é exclusivamente manual. Confira CNPJ, documentação e legitimidade do representante antes de aprovar. Esta página não movimenta dinheiro nem cria carteiras.</p>
+<p class="muted">Se a lista/documento falhar com “não configurado”: faltam SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY no Render e/ou o bucket privado nexa-pj-contracts (ver aba Segurança do Control Center). A análise é exclusivamente manual. Confira CNPJ, documentação e legitimidade do representante antes de aprovar. Esta página não movimenta dinheiro nem cria carteiras.</p>
 <section id="loginPanel" class="panel">
 <h2>Acesso administrativo</h2>
 <p class="muted">Entre com a conta Nexa configurada como administradora do backend.</p>
@@ -35,6 +35,11 @@ article strong{font-size:19px}article p{color:#b1bdd0;overflow-wrap:anywhere}.no
 </section>
 </section>
 <p id="notice" class="notice" role="status"></p>
+<dialog id="confirmDialog" style="background:#0e1d34;color:#f8fafc;border:1px solid #334155;border-radius:16px;max-width:520px;width:calc(100% - 32px)">
+ <h2 id="confirmTitle"></h2><p class="muted" id="confirmBody"></p>
+ <label>Motivo (obrigatório, fica registrado)<br><textarea id="confirmReason" rows="3" style="width:100%;border-radius:12px;padding:12px;background:#122743;color:white;border:1px solid #475569"></textarea></label>
+ <div class="row" style="margin-top:14px"><button id="confirmCancel" class="secondary" type="button">Cancelar</button><button id="confirmOk" type="button">Confirmar</button></div>
+</dialog>
 </main>
 <script>
 (()=>{'use strict';
@@ -73,6 +78,7 @@ async function loadPending(){
   message(items.length+' solicitação(ões) pendente(s).');
  }catch(e){$('pendingList').textContent='Falha ao carregar aprovações.';message(e.message);throw e}
 }
+function confirmWithReason(title,body){return new Promise(resolve=>{const d=$('confirmDialog');$('confirmTitle').textContent=title;$('confirmBody').textContent=body;$('confirmReason').value='';const done=v=>{d.close();resolve(v)};$('confirmCancel').onclick=()=>done(null);$('confirmOk').onclick=()=>{const reason=$('confirmReason').value.trim();if(reason.length<5){message('Informe um motivo com pelo menos 5 caracteres.');return}done(reason)};d.showModal();$('confirmReason').focus()})}
 async function action(event){
  const el=event.target.closest('button[data-action]');if(!el)return;
  const id=el.dataset.id,op=el.dataset.action;
@@ -88,8 +94,8 @@ async function action(event){
    return;
   }
   if(op!=='approve'&&op!=='reject')return;
-  if(!confirm(op==='approve'?'Você conferiu o documento, a identidade e os poderes de representação e deseja APROVAR esta empresa?':'Confirmar REJEIÇÃO da solicitação PJ?'))return;
-  const data=await request('/merchant-admin/pj/requests/'+encodeURIComponent(id)+'/review',{method:'POST',body:JSON.stringify({approve:op==='approve'})});
+  const reason=await confirmWithReason(op==='approve'?'Aprovar empresa':'Rejeitar solicitação PJ',op==='approve'?'Você conferiu o documento, a identidade e os poderes de representação?':'A empresa não será aprovada. O motivo fica registrado.');if(!reason)return;
+  const data=await request('/merchant-admin/pj/requests/'+encodeURIComponent(id)+'/review',{method:'POST',body:JSON.stringify({approve:op==='approve',reason})});
   if(op==='approve')$('retryId').value=id;
   await loadPending();
   message(op==='approve'?(data.nexofficeConnected?'Empresa aprovada e ERP provisionado.':'Empresa aprovada. Provisionamento ERP ainda não confirmado: '+String(data.nexofficeStatus||'verifique integração.')+'. Use a opção de tentar novamente abaixo.'):'Solicitação rejeitada.');

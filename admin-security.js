@@ -39,28 +39,21 @@
   };
 
   window.rejectRedemption = async function rejectRedemption(paymentId) {
-    const reason =
-      prompt(
-        'Motivo obrigatório da rejeição. O USDC reservado será devolvido uma única vez:',
-        'Chave Pix inválida ou solicitação recusada após conferência',
-      ) || '';
-    if (reason.trim().length < 4) {
-      return toast('Informe um motivo claro para rejeitar o Pix.', true);
-    }
-    if (
-      !confirm(
-        'CONFIRMAR REJEIÇÃO: o Payment será encerrado e a reserva USDC será devolvida ao saldo disponível do cliente.',
-      )
-    ) {
-      return;
-    }
-
+    // Modal com motivo (frente 4) no lugar de prompt/confirm nativos.
+    const confirmation = await confirmAction({
+      title: 'Rejeitar resgate e devolver USDC',
+      body: 'O Payment será encerrado e a reserva USDC devolvida uma única vez ao saldo disponível do cliente (estorno da reserva).',
+      confirmLabel: 'Rejeitar e devolver',
+      danger: true,
+      reasonPlaceholder: 'Ex.: chave Pix inválida após conferência',
+    });
+    if (!confirmation) return;
     try {
       const result = await call(
         `/payment/manual-redemption/${encodeURIComponent(paymentId)}/reject`,
         {
           method: 'POST',
-          body: JSON.stringify({ reason: reason.trim() }),
+          body: JSON.stringify({ reason: confirmation.reason }),
         },
       );
       toast(

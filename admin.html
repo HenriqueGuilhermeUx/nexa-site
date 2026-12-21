@@ -10,7 +10,7 @@
   <title>Nexa Control Center</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
   <link rel="apple-touch-icon" href="/apple-touch-icon.svg?v=2">
-  <link rel="stylesheet" href="/admin.css?v=5">
+  <link rel="stylesheet" href="/admin.css?v=6">
 <link rel="stylesheet" href="/nexa-2026.css">
 </head>
 <body>
@@ -35,12 +35,13 @@
       <button data-tab="primeiros">Primeiros Nexa</button>
       <button data-tab="clientes">Clientes</button>
       <button data-tab="checkout">Checkout PJ</button>
-      <a href="/pj-review" style="display:block;padding:12px 14px;color:#9bd5ff;font-weight:700" rel="nofollow">Aprovação Nexa PJ</a>
+      <!-- Aprovação PJ fora do menu (frente 4): documento exige SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY + bucket nexa-pj-contracts; ver aba Segurança. Página segue em /pj-review por URL direta. -->
       <button data-tab="financeiro">Resgates Pix</button>
       <button data-tab="tesouraria">Controle Financeiro</button>
       <button data-tab="crm">CRM</button>
+      <button data-tab="alertas">Alertas</button>
       <button data-tab="audit">Auditoria</button>
-      <button data-tab="raw">Debug</button>
+      <button data-tab="seguranca">Segurança</button>
     </nav>
 
     <div class="aside-note">
@@ -74,10 +75,10 @@
 
 <div id="toast" class="toast" aria-live="polite"></div>
 <script>sessionStorage.removeItem('nexa_admin_token');</script>
-<script src="/admin.js?v=8"></script>
+<script src="/admin.js?v=9"></script>
 <script src="/admin-kyc.js?v=1"></script>
-<script src="/admin-treasury-redemption.js?v=1"></script>
+<script src="/admin-treasury-redemption.js?v=2"></script>
 <script src="/admin-treasury-deposits.js?v=1"></script>
-<script src="/admin-security.js?v=1"></script>
+<script src="/admin-security.js?v=2"></script>
 </body>
 </html>
