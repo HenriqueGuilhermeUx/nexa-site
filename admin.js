@@ -75,6 +75,46 @@ function closeModal() {
   $('modalContent').innerHTML = '';
 }
 
+/**
+ * Modal de confirmação com motivo (frente 4) — substitui confirm/prompt
+ * nativos nas ações sensíveis. Resolve {reason, typed} ou null se cancelar.
+ * reasonRequired: motivo >= 5 caracteres. typeToConfirm: texto exato exigido.
+ */
+function confirmAction({ title, body = '', confirmLabel = 'Confirmar', danger = false, reasonRequired = true, reasonLabel = 'Motivo (obrigatório, fica na auditoria)', reasonPlaceholder = '', typeToConfirm = '', typeLabel = '' }) {
+  return new Promise((resolve) => {
+    openModal(
+      `<h2 id="modalTitle">${esc(title)}</h2>` +
+        (body ? `<div class="rule-box">${body}</div>` : '') +
+        `<div class="form-grid">` +
+        (reasonRequired || reasonPlaceholder
+          ? `<div class="form-field full"><label>${esc(reasonLabel)}</label><textarea id="confirmReason" placeholder="${esc(reasonPlaceholder)}"></textarea></div>`
+          : '') +
+        (typeToConfirm
+          ? `<div class="form-field full"><label>${esc(typeLabel || 'Digite para confirmar')}</label><input id="confirmTyped" autocomplete="off"></div>`
+          : '') +
+        `</div><div class="actions"><button id="confirmCancel" class="ghost">Cancelar</button><button id="confirmOk" class="${danger ? 'red' : 'green'}">${esc(confirmLabel)}</button></div>`,
+    );
+    let settled = false;
+    const done = (value) => { if (settled) return; settled = true; closeModal(); resolve(value); };
+    document.querySelectorAll('[data-close-modal]').forEach((node) =>
+      node.addEventListener('click', () => done(null), { once: true }),
+    );
+    $('confirmCancel').onclick = () => done(null);
+    $('confirmOk').onclick = () => {
+      const reason = ($('confirmReason')?.value || '').trim();
+      if (reasonRequired && reason.length < 5) {
+        return toast('Informe um motivo com pelo menos 5 caracteres.', true);
+      }
+      const typed = ($('confirmTyped')?.value || '').trim();
+      if (typeToConfirm && typed.toLowerCase() !== typeToConfirm.toLowerCase()) {
+        return toast('O texto de confirmação não corresponde.', true);
+      }
+      done({ reason, typed });
+    };
+    $('confirmReason')?.focus();
+  });
+}
+
 function readableError(payload, text, status) {
   const raw = payload?.message || payload?.error || payload?.code || text || `HTTP ${status}`;
   if (Array.isArray(raw)) return raw.join(', ');
@@ -187,6 +227,8 @@ async function refresh() {
       checkout,
       trades,
       depositOperations,
+      securityAlerts,
+      securityStatus,
     ] = await Promise.all([
       safeCall('/admin/ops-center', {}),
       safeCall('/admin/financial-control', null),
@@ -212,6 +254,8 @@ async function refresh() {
       }),
       safeCall('/treasury-admin/trades?limit=300', { trades: [] }),
       safeCall('/treasury-admin/deposit-operations?limit=50', null),
+      safeCall('/admin/security/alerts?limit=100', null),
+      safeCall('/admin/security/status', null),
     ]);
 
     data = {
@@ -230,6 +274,8 @@ async function refresh() {
       checkout: checkout || { transactions: [] },
       trades: trades || { trades: [] },
       depositOperations: depositOperations || null,
+      securityAlerts: securityAlerts || null,
+      securityStatus: securityStatus || null,
       ledgerBalances: {},
     };
 
@@ -385,8 +431,9 @@ function render() {
     financeiro: 'Resgates Pix',
     tesouraria: 'Controle Financeiro',
     crm: 'CRM',
+    alertas: 'Alertas',
     audit: 'Auditoria',
-    raw: 'Debug',
+    seguranca: 'Segurança',
   };
   $('title').textContent = titles[tab] || tab;
   if (!token()) {
@@ -401,8 +448,10 @@ function render() {
   if (tab === 'financeiro') return renderFinanceiro();
   if (tab === 'tesouraria') return renderTesouraria();
   if (tab === 'crm') return renderCrm();
+  if (tab === 'alertas') return renderAlertas();
   if (tab === 'audit') return renderAudit();
-  $('content').innerHTML = `<pre>${esc(JSON.stringify(data, null, 2))}</pre>`;
+  if (tab === 'seguranca') return renderSeguranca();
+  return renderOps();
 }
 
 function renderOps() {
@@ -743,16 +792,19 @@ function renderClientes() {
 }
 
 async function toggleBlock(id, blocked) {
-  const reason =
-    prompt(
-      blocked ? 'Motivo do bloqueio:' : 'Motivo do desbloqueio:',
-      'Ação administrativa com preservação integral do histórico',
-    ) || '';
-  if (!reason.trim()) return;
+  const client = clientById(id);
+  const confirmation = await confirmAction({
+    title: blocked ? 'Bloquear cliente' : 'Desbloquear cliente',
+    body: `${esc(client.fullName || client.email || id)} — histórico financeiro e auditoria são preservados; saldo não é alterado.`,
+    confirmLabel: blocked ? 'Bloquear' : 'Desbloquear',
+    danger: blocked,
+    reasonPlaceholder: blocked ? 'Ex.: suspeita de sondagem/replay, aguardando validação' : 'Ex.: identidade validada pelo titular',
+  });
+  if (!confirmation) return;
   try {
     await call(`/admin/users/${encodeURIComponent(id)}/block`, {
       method: 'POST',
-      body: JSON.stringify({ blocked, reason }),
+      body: JSON.stringify({ blocked, reason: confirmation.reason }),
     });
     toast(blocked ? 'Cliente bloqueado' : 'Cliente desbloqueado');
     await refresh();
@@ -762,16 +814,19 @@ async function toggleBlock(id, blocked) {
 }
 
 async function toggleArchive(id, archived) {
-  const reason =
-    prompt(
-      archived ? 'Motivo do arquivamento:' : 'Motivo da restauração:',
-      'Histórico financeiro e auditoria serão preservados',
-    ) || '';
-  if (!reason.trim()) return;
+  const client = clientById(id);
+  const confirmation = await confirmAction({
+    title: archived ? 'Arquivar cliente' : 'Restaurar cliente',
+    body: `${esc(client.fullName || client.email || id)} — histórico financeiro e auditoria serão preservados.`,
+    confirmLabel: archived ? 'Arquivar' : 'Restaurar',
+    danger: archived,
+    reasonPlaceholder: 'Motivo registrado na auditoria',
+  });
+  if (!confirmation) return;
   try {
     await call(`/admin/users/${encodeURIComponent(id)}/archive`, {
       method: 'POST',
-      body: JSON.stringify({ archived, reason }),
+      body: JSON.stringify({ archived, reason: confirmation.reason }),
     });
     toast(archived ? 'Cliente arquivado' : 'Cliente restaurado');
     await refresh();
@@ -791,28 +846,23 @@ async function deleteIncompleteClient(id) {
     );
   }
 
-  const reason =
-    prompt(
-      'Motivo obrigatório da exclusão:',
-      client.isTestOrAdmin
-        ? 'Conta criada exclusivamente para QA'
-        : 'Cadastro incompleto sem KYC, carteira ou histórico financeiro',
-    ) || '';
-  if (!reason.trim()) return;
-
-  const confirmEmail =
-    prompt('Digite exatamente o e-mail da conta para confirmar:', '') || '';
-  if (
-    confirmEmail.trim().toLowerCase() !==
-    String(client.email || '').toLowerCase()
-  ) {
-    return toast('O e-mail de confirmação não corresponde.', true);
-  }
-
   const label = client.isTestOrAdmin
     ? 'esta conta de teste vazia'
     : 'este cadastro incompleto';
-  if (!confirm(`Excluir definitivamente ${label}?`)) return;
+  const confirmation = await confirmAction({
+    title: `Excluir definitivamente ${label}?`,
+    body: 'Ação irreversível, só para cadastro incompleto/teste vazio. Fica registrada na auditoria.',
+    confirmLabel: 'Excluir definitivamente',
+    danger: true,
+    reasonPlaceholder: client.isTestOrAdmin
+      ? 'Conta criada exclusivamente para QA'
+      : 'Cadastro incompleto sem KYC, carteira ou histórico financeiro',
+    typeToConfirm: String(client.email || ''),
+    typeLabel: 'Digite exatamente o e-mail da conta para confirmar',
+  });
+  if (!confirmation) return;
+  const reason = confirmation.reason;
+  const confirmEmail = confirmation.typed;
 
   try {
     await call(`/admin/users/${encodeURIComponent(id)}`, {
@@ -1065,7 +1115,8 @@ async function confirmMerchantUsdc(id) {
   ) {
     return toast('Valor, referência e hash são obrigatórios.', true);
   }
-  if (!confirm('Confirma que o USDC foi realmente enviado para a wallet validada?')) return;
+  const confirmation = await confirmAction({ title: 'Confirmar envio USDC', body: `USDC realmente enviado para a wallet validada, hash ${esc(transactionHash)}.`, confirmLabel: 'Confirmar envio real', reasonPlaceholder: 'Ex.: conferido no explorer' });
+  if (!confirmation) return;
   try {
     await call(`/merchant-admin/transactions/${id}/confirm-usdc-payout`, {
       method: 'POST',
@@ -1073,6 +1124,7 @@ async function confirmMerchantUsdc(id) {
         payoutReference,
         transactionHash,
         actualUsdcSent,
+        note: confirmation.reason,
       }),
     });
     closeModal();
@@ -1099,7 +1151,8 @@ async function confirmMerchantBrl(id) {
   const actualPayoutBrl = parseMoney($('merchantBrlActual').value);
   const actualPixOutFeeBrl = parseMoney($('merchantBrlFee').value);
   const payoutReference = $('merchantBrlRef').value.trim();
-  if (!confirm('Confirma que o Pix foi realmente enviado ao lojista?')) return;
+  const confirmation = await confirmAction({ title: 'Confirmar Pix ao lojista', body: `Pix de ${brl(actualPayoutBrl)} realmente enviado, referência ${esc(payoutReference)}.`, confirmLabel: 'Confirmar Pix real', reasonPlaceholder: 'Ex.: comprovante conferido' });
+  if (!confirmation) return;
   try {
     await call(`/merchant-admin/transactions/${id}/confirm-brl-payout`, {
       method: 'POST',
@@ -1107,6 +1160,7 @@ async function confirmMerchantBrl(id) {
         payoutReference,
         actualPayoutBrl,
         actualPixOutFeeBrl,
+        note: confirmation.reason,
       }),
     });
     closeModal();
@@ -1256,7 +1310,8 @@ async function confirmRedemptionPayout(paymentId) {
   if (payoutReference.length < 4) {
     return toast('Informe a referência real do Pix.', true);
   }
-  if (!confirm(`Confirma o Pix real de ${brl(actualCustomerPayoutBrl)}?`)) return;
+  const confirmation = await confirmAction({ title: 'Aprovar Pix do resgate', body: `Pix real de <b>${brl(actualCustomerPayoutBrl)}</b>, referência ${esc(payoutReference)}.`, confirmLabel: 'Confirmar Pix real', reasonPlaceholder: 'Ex.: valor final e chave conferidos' });
+  if (!confirmation) return;
   try {
     await call(
       `/payment/manual-redemption/${encodeURIComponent(paymentId)}/confirm-payout`,
@@ -1266,7 +1321,7 @@ async function confirmRedemptionPayout(paymentId) {
           payoutReference,
           actualCustomerPayoutBrl,
           actualPixOutFeeBrl,
-          note: 'Pix real confirmado no Nexa Control Center',
+          note: `Pix real confirmado no Nexa Control Center — ${confirmation.reason}`,
         }),
       },
     );
@@ -1806,9 +1861,9 @@ async function openCrm(userId) {
     const timeline = await call(`/admin/crm/${encodeURIComponent(userId)}/interactions`);
     const crm = detail.crm || {};
     const user = detail.user || {};
-    const phone = String(user.phone || '').replace(/\D/g, '');
-    const whatsapp = phone
-      ? `<a target="_blank" rel="noopener" href="https://wa.me/${phone.startsWith('55') ? phone : `55${phone}`}" class="pill green">WhatsApp</a>`
+    // Telefone/CPF vêm mascarados do backend (frente 4); completo só via reveal auditado.
+    const whatsapp = user.phone
+      ? `<span class="pill gray">${esc(user.phone)}</span><button class="small-btn yellow" onclick="revealPii('${userId}')">Revelar dados (auditado)</button>`
       : '';
     const email = user.email
       ? `<a href="mailto:${encodeURIComponent(user.email)}" class="pill blue">E-mail</a>`
@@ -1907,6 +1962,111 @@ async function addCrmNote(userId) {
 function openClientCrm(id) {
   setTab('crm');
   setTimeout(() => openCrm(id), 0);
+}
+
+
+// ---- Frente 4: alertas + segurança (substitui o Debug) ----
+let alertsTimer = null;
+function severityPill(severity) {
+  return pill(severity, severity === 'critical' ? 'red' : severity === 'high' ? 'yellow' : 'blue');
+}
+
+function renderAlertas() {
+  const payload = data.securityAlerts;
+  clearInterval(alertsTimer);
+  alertsTimer = setInterval(async () => {
+    if (tab !== 'alertas' || !token()) return clearInterval(alertsTimer);
+    data.securityAlerts = await safeCall('/admin/security/alerts?limit=100', data.securityAlerts);
+    if (tab === 'alertas') renderAlertas();
+  }, 30000);
+  if (!payload) {
+    $('content').innerHTML = '<div class="card notice bad"><h3>Alertas indisponíveis</h3><p>Endpoint <code>/admin/security/alerts</code> não respondeu (backend da frente 4 ainda não deployado?). Isso NÃO significa "nenhum alerta".</p></div>';
+    return;
+  }
+  const sources = Object.entries(payload.sources || {})
+    .map(([name, state]) => `${esc(name)}: ${state === 'ok' ? pill('ok', 'green') : pill('indisponível', 'red')}`)
+    .join(' · ');
+  const rows = (payload.alerts || []).map((alert) => {
+    const actions = alert.userId
+      ? `<button class="small-btn" onclick="openClientCrm('${esc(alert.userId)}')">Abrir conta (CRM)</button> <button class="small-btn ghost" onclick="report('${esc(alert.userId)}')">Ledger</button>`
+      : '';
+    return `<div class="audit-row"><small>${fmtDate(alert.createdAt)}</small><b>${severityPill(alert.severity)} ${esc(alert.title)}</b><div><small>${esc(alert.type)} · fonte: ${esc(alert.source)}${alert.userId ? ` · conta ${esc(String(alert.userId).slice(0, 8))}…` : ''}</small><br>${actions}</div></div>`;
+  }).join('');
+  $('content').innerHTML =
+    `<div class="grid">${card('Alertas (janela)', payload.count || 0, payload.count ? 'warn' : 'ok')}${card('Atualiza', '30s')}</div>` +
+    `<div class="card"><h3>Sinais de risco</h3><p class="muted">Depósito externo, burst de cadastros, sem-KYC com saldo/swap, saque pós-depósito e alertas da frente 3. Fontes: ${sources}</p>` +
+    (rows || '<div class="empty">Nenhum sinal nas fontes disponíveis.</div>') + '</div>';
+}
+
+async function toggleKillSwitch(key, paused) {
+  const confirmation = await confirmAction({
+    title: paused ? 'Pausar função' : 'Liberar função',
+    body: paused
+      ? 'A pausa vale imediatamente para novas operações desta função. Não altera saldo nem congela contas.'
+      : 'Liberar reabre a função. No depósito externo, só libere com a correção anti-replay (#395) em produção e a taxa de volta ao normal.',
+    confirmLabel: paused ? 'Pausar agora' : 'Liberar',
+    danger: paused,
+    reasonPlaceholder: paused ? 'Ex.: replay USDC em investigação' : 'Ex.: correção em produção, conciliação ok',
+  });
+  if (!confirmation) return;
+  try {
+    const result = await call('/admin/security/kill-switch', {
+      method: 'POST',
+      body: JSON.stringify({ key, paused, reason: confirmation.reason }),
+    });
+    toast(result.warning || (paused ? 'Função pausada e auditada' : 'Função liberada e auditada'), Boolean(result.warning));
+    await refresh();
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+function renderSeguranca() {
+  const status = data.securityStatus;
+  const counts = {
+    clientes: clients().length,
+    crmContatos: data.crm?.contacts?.length || 0,
+    auditoria: data.audit?.events?.length || 0,
+    alertas: data.securityAlerts?.count ?? 'indisponível',
+    depositos: data.deposits?.length || 0,
+    checkout: checkoutRows().length,
+  };
+  const summary = `<div class="card"><h3>Resumo operacional (sem dump)</h3><p class="muted">Substitui o antigo Debug, que despejava o payload inteiro e derrubava o navegador. Só contagens — nenhuma PII.</p><div class="grid">${Object.entries(counts).map(([key, value]) => card(key, value)).join('')}</div></div>`;
+  if (!status) {
+    $('content').innerHTML = summary + '<div class="card notice bad"><h3>Kill-switch/envs indisponíveis</h3><p>Endpoint <code>/admin/security/status</code> não respondeu (backend da frente 4 ainda não deployado?). A pausa atual continua sendo a env no Render.</p></div>';
+    return;
+  }
+  const flagRows = (status.flags || []).map((flag) => `<div class="audit-row"><small>${flag.paused ? pill('PAUSADO', 'red') : pill('liberado', 'green')}</small><b>${esc(flag.label)}</b><div><small>${flag.wired ? 'gate ligado no fluxo' : 'ATENÇÃO: gate ainda não ligado neste fluxo — registrar não pausa de verdade'}${flag.envNote ? ` · ${esc(flag.envNote)}` : ''}${flag.updatedBy ? `<br>Última ação: ${esc(flag.updatedBy)} · ${fmtDate(flag.updatedAt)} · ${esc(flag.reason || '')}` : ''}</small><br><button class="small-btn ${flag.paused ? 'green' : 'red'}" onclick="toggleKillSwitch('${esc(flag.key)}', ${!flag.paused})">${flag.paused ? 'Liberar' : 'Pausar'}</button></div></div>`).join('');
+  const envRows = (status.envs || []).map((env) => `<tr><td><code>${esc(env.name)}</code></td><td>${pill(env.state, env.state === 'missing' || env.state === 'pause_trick_active' ? 'red' : env.state === 'not_set' ? 'yellow' : 'green')}</td><td>${esc(env.purpose)}</td></tr>`).join('');
+  $('content').innerHTML = summary +
+    `<div class="card"><h3>Kill-switch (auditado)</h3><p class="muted">Tabela de flags: ${esc(status.flagsTable)}. Pausar/liberar exige motivo e grava quem/quando/motivo na Auditoria.</p>${flagRows}</div>` +
+    `<div class="card scroll"><h3>Envs/flags críticas (só presença/estado, nunca valor)</h3><table><thead><tr><th>Env</th><th>Estado</th><th>Para quê</th></tr></thead><tbody>${envRows}</tbody></table><p class="muted">Aprovação PJ (/pj-review) saiu do menu: documento exige SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY presentes e bucket privado <code>nexa-pj-contracts</code>. Confira acima; com tudo presente, o link pode voltar.</p></div>` +
+    `<div class="card notice"><h3>Acesso admin</h3><p>Modelo atual: ${esc(status.adminAccess?.model || '—')} · 2FA: ${esc(status.adminAccess?.twoFactor || '—')} · perfis: ${esc(status.adminAccess?.profiles || '—')}. ${esc(status.adminAccess?.note || '')}</p></div>`;
+}
+
+async function revealPii(userId) {
+  const confirmation = await confirmAction({
+    title: 'Revelar dados completos',
+    body: 'CPF, telefone e chave Pix completos desta conta serão exibidos e a visualização fica registrada (quem viu, o quê, quando).',
+    confirmLabel: 'Revelar e registrar',
+    danger: true,
+    reasonPlaceholder: 'Ex.: contato de suporte solicitado pelo cliente',
+  });
+  if (!confirmation) return;
+  try {
+    const result = await call(`/admin/users/${encodeURIComponent(userId)}/reveal`, {
+      method: 'POST',
+      body: JSON.stringify({ fields: ['cpf', 'phone', 'pixKey'], reason: confirmation.reason }),
+    });
+    const values = result.values || {};
+    const phone = String(values.phone || '').replace(/\D/g, '');
+    openModal(
+      `<h2 id="modalTitle">Dados revelados (auditado)</h2><div class="rule-box">CPF: <b>${esc(values.cpf || '—')}</b><br>Telefone: <b>${esc(values.phone || '—')}</b><br>Chave Pix: <b>${esc(values.pixKey || '—')}</b></div>` +
+        (phone ? `<div class="actions"><a target="_blank" rel="noopener" href="https://wa.me/${phone.startsWith('55') ? phone : `55${phone}`}" class="pill green">WhatsApp</a></div>` : ''),
+    );
+  } catch (error) {
+    toast(error.message, true);
+  }
 }
 
 function renderAudit() {

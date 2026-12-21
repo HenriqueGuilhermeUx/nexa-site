@@ -163,15 +163,13 @@
           : 'Caixa BRL ou reserva USDC insuficiente.';
       return toast(message, true);
     }
-    if (
-      !confirm(
-        `Congelar o Pix líquido em ${brl(
-          estimate.estimatedNetBrl,
-        )} e manter ${n(estimate.reservedUsdc, 8)} USDC na tesouraria?`,
-      )
-    ) {
-      return;
-    }
+    const confirmation = await confirmAction({
+      title: 'Congelar Pix pelo caixa BRL',
+      body: `Pix líquido em <b>${brl(estimate.estimatedNetBrl)}</b>, mantendo ${n(estimate.reservedUsdc, 8)} USDC na tesouraria.`,
+      confirmLabel: 'Congelar valor',
+      reasonPlaceholder: 'Ex.: caixa conferido, sem venda de USDC',
+    });
+    if (!confirmation) return;
     try {
       await call(
         `/payment/manual-redemption/${encodeURIComponent(
@@ -212,15 +210,13 @@
     if (payoutReference.length < 4) {
       return toast('Informe a referência real do Pix.', true);
     }
-    if (
-      !confirm(
-        `Confirma o Pix real de ${brl(
-          actualCustomerPayoutBrl,
-        )} sem venda de USDC?`,
-      )
-    ) {
-      return;
-    }
+    const confirmation = await confirmAction({
+      title: 'Aprovar Pix pelo caixa BRL',
+      body: `Pix real de <b>${brl(actualCustomerPayoutBrl)}</b> sem venda de USDC, referência ${esc(payoutReference)}.`,
+      confirmLabel: 'Confirmar Pix real',
+      reasonPlaceholder: 'Ex.: comprovante e chave conferidos',
+    });
+    if (!confirmation) return;
     try {
       await call(
         `/payment/manual-redemption/${encodeURIComponent(
@@ -232,7 +228,7 @@
             payoutReference,
             actualCustomerPayoutBrl,
             actualPixOutFeeBrl,
-            note,
+            note: `${note} — ${confirmation.reason}`,
           }),
         },
       );
