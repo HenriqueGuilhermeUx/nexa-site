@@ -35,3 +35,8 @@ https://wallet.trynexa.com.br/recuperar-senha.html https://trynexa.com.br/recupe
 # Pro aposentado em 10/12/2026 — plano Pro R$ 99 não existe mais; preço vigente em /pj.html.
 /pro.html  /pj.html  301!
 /pro  /pj.html  301!
+
+# Lista de espera (21/12/2026) — mesma página do cadastro.
+/lista-espera /cadastro.html 200!
+/lista-espera/ /cadastro.html 200!
+/admin/lista-espera /admin-waitlist.html 200!

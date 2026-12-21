@@ -6,11 +6,12 @@ const home=text('insights/index.html'),root=text('index.html'),sitemap=text('sit
 assert.match(root,/href="\/insights\/"/);
 assert.match(home,/<h1>/);
 assert.match(home,/id="comece"/);
-for(const route of ['/primeiros-nexa','/cadastro','/portal/']){
+// Abertura pausada até janeiro (21/12/2026): rota de alta intenção é a lista.
+for(const route of ['/primeiros-nexa','/lista-espera','/portal/']){
   assert.ok(home.includes('href="'+route+'"'),'Missing high-intent route '+route);
 }
 assert.match(home,/data-nexa-cta="route-primeiros"/);
-assert.match(home,/data-nexa-cta="route-cadastro"/);
+assert.match(home,/data-nexa-cta="route-lista-espera"/);
 assert.match(root,/Quero fazer parte dos Primeiros Nexa/);
 const adminJs=text('admin.js'),adminHtml=text('admin.html');
 assert.match(adminJs,/\/admin\/crm-acquisition-report/);

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#06111F">
+  <title>Nexa — Lista de espera (admin)</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
+  <link rel="stylesheet" href="/admin.css?v=5">
+  <link rel="stylesheet" href="/nexa-2026.css">
+  <style>
+    body{margin:0;font-family:Inter,system-ui,sans-serif;background:#06111F;color:#e8f5ff}
+    main{max-width:1100px;margin:0 auto;padding:28px 20px 60px}
+    .card{background:#0b1c30;border:1px solid #1e3a56;border-radius:16px;padding:22px;margin-bottom:20px}
+    input{background:#071626;color:#f0f9ff;border:1px solid #315574;border-radius:10px;padding:11px 13px;font:inherit}
+    button{background:#4f46e5;color:#fff;border:0;border-radius:10px;padding:11px 18px;font:inherit;font-weight:700;cursor:pointer}
+    button.ghost{background:transparent;border:1px solid #315574;color:#cfe8ff}
+    button:disabled{opacity:.55;cursor:wait}
+    .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+    table{width:100%;border-collapse:collapse;font-size:14px}
+    th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #1e3a56;vertical-align:top;word-break:break-word}
+    th{color:#9fc6e8}
+    .muted{color:#91aec4}.err{color:#fda4af}.ok{color:#6ee7b7}
+    .count{font-size:34px;font-weight:800}
+  </style>
+</head>
+<body>
+<main>
+  <p class="muted"><a href="/admin" style="color:#9bd5ff">← Control Center</a></p>
+  <h1>Lista de espera — abertura de contas pausada</h1>
+  <p class="muted">Página standalone (não conflita com o admin P0). O token fica só na memória desta aba; nada é salvo no navegador. Os dados vêm do backend — se o endpoint ainda não existir, a página mostra indisponível, sem inventar números.</p>
+
+  <section class="card" id="loginCard">
+    <h2>Entrar (admin)</h2>
+    <form id="loginForm" class="row">
+      <input id="email" type="email" required autocomplete="username" placeholder="E-mail admin">
+      <input id="password" type="password" required autocomplete="current-password" placeholder="Senha">
+      <button id="loginBtn" type="submit">Entrar e carregar</button>
+    </form>
+    <p id="loginMsg" aria-live="polite"></p>
+  </section>
+
+  <section class="card" id="listCard" hidden>
+    <div class="row" style="justify-content:space-between">
+      <div><div class="count" id="totalCount">—</div><div class="muted" id="countLabel">na lista</div></div>
+      <div class="row">
+        <input id="search" type="search" placeholder="Buscar nome, e-mail ou telefone">
+        <button id="searchBtn" type="button">Buscar</button>
+        <button id="exportBtn" type="button" class="ghost">Exportar CSV</button>
+        <button id="logoutBtn" type="button" class="ghost">Sair</button>
+      </div>
+    </div>
+    <p id="listMsg" aria-live="polite"></p>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Nome</th><th>E-mail</th><th>Telefone</th><th>Origem</th><th>Entrou em</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script src="/admin-waitlist.js?v=1"></script>
+</body>
+</html>
