@@ -21,10 +21,11 @@
     <div id="description" class="text-slate-400 mt-1"></div>
     <div id="amount" class="text-4xl font-black mt-4">…</div>
     <div id="amountAlt" class="text-slate-400 mt-1"></div>
-    <div id="status" class="mt-5 text-slate-300"></div>
+    <div id="status" class="mt-5 text-slate-300" role="status" aria-live="polite"></div>
+    <div id="expiry" class="mt-1 text-sm text-amber-300" role="timer"></div>
 
     <div id="amountForm" class="hidden mt-6">
-      <label id="amountLabel" class="text-sm text-slate-400"></label>
+      <label for="payerAmount" id="amountLabel" class="text-sm text-slate-400"></label>
       <input id="payerAmount" class="w-full p-4 rounded-xl mt-2 text-2xl font-black" inputmode="decimal" placeholder="0,00">
       <button id="amountBtn" class="w-full bg-emerald-500 p-4 rounded-xl font-black mt-3"></button>
     </div>
@@ -59,27 +60,28 @@ const lang = (navigator.language || 'pt').slice(0, 2);
 const T = {
   pt: { payPix: 'Pagar com Pix', payUsdc: 'Pagar com USDC (Polygon)', copy: 'Copiar código',
         waiting: 'Aguardando pagamento…', detected: 'Pagamento detectado, confirmando…',
-        paid: 'PAGO', expired: 'Cobrança expirada. Fale com a loja.',
-        cancelled: 'Cobrança cancelada.', failed: 'Pagamento não concluído. Fale com a loja.',
+        paid: 'Pagamento confirmado', settling: 'Liquidação à loja em andamento (até 2 horas).', completed: 'Liquidação concluída.', copied: 'Copiado ✓', expiresIn: 'Expira em', expired: 'Cobrança expirada. Peça uma nova cobrança à loja ou fale com o suporte: contato@trynexa.com.br',
+        cancelled: 'Cobrança cancelada. Peça uma nova cobrança à loja.', failed: 'Pagamento não concluído. Peça uma nova cobrança à loja ou fale com o suporte: contato@trynexa.com.br',
         amountLabel: 'Valor do pagamento', amountBtn: 'Continuar',
         note: 'Pagamento confirmado libera o recibo. A liquidação ao lojista pode levar até 2 horas.',
         loadError: 'Não foi possível carregar a cobrança.' },
   en: { payPix: 'Pay with Pix', payUsdc: 'Pay with USDC (Polygon)', copy: 'Copy code',
         waiting: 'Waiting for payment…', detected: 'Payment detected, confirming…',
-        paid: 'PAID', expired: 'This charge has expired. Please contact the store.',
-        cancelled: 'Charge cancelled.', failed: 'Payment not completed. Please contact the store.',
+        paid: 'Payment confirmed', settling: 'Settlement to the store is in progress (up to 2 hours).', completed: 'Settlement completed.', copied: 'Copied ✓', expiresIn: 'Expires in', expired: 'This charge has expired. Ask the store for a new charge or contact support: contato@trynexa.com.br',
+        cancelled: 'Charge cancelled. Ask the store for a new charge.', failed: 'Payment not completed. Ask the store for a new charge or contact support: contato@trynexa.com.br',
         amountLabel: 'Payment amount', amountBtn: 'Continue',
         note: 'Confirmed payment releases your receipt. Settlement to the store may take up to 2 hours.',
         loadError: 'Could not load this charge.' },
   es: { payPix: 'Pagar con Pix', payUsdc: 'Pagar con USDC (Polygon)', copy: 'Copiar código',
         waiting: 'Esperando el pago…', detected: 'Pago detectado, confirmando…',
-        paid: 'PAGADO', expired: 'Este cargo venció. Habla con la tienda.',
-        cancelled: 'Cargo cancelado.', failed: 'Pago no completado. Habla con la tienda.',
+        paid: 'Pago confirmado', settling: 'Liquidación a la tienda en curso (hasta 2 horas).', completed: 'Liquidación completada.', copied: 'Copiado ✓', expiresIn: 'Vence en', expired: 'Este cargo venció. Pide un nuevo cargo a la tienda o escribe a contato@trynexa.com.br',
+        cancelled: 'Cargo cancelado. Pide un nuevo cargo a la tienda.', failed: 'Pago no completado. Pide un nuevo cargo a la tienda o escribe a contato@trynexa.com.br',
         amountLabel: 'Valor del pago', amountBtn: 'Continuar',
         note: 'El pago confirmado libera tu recibo. La liquidación a la tienda puede tardar hasta 2 horas.',
         loadError: 'No se pudo cargar el cargo.' },
 };
 const t = T[lang] || T.pt;
+document.documentElement.lang = lang === 'en' ? 'en' : lang === 'es' ? 'es' : 'pt-BR';
 const $ = id => document.getElementById(id);
 let currentToken = chargeToken;
 let pollTimer = null;
@@ -99,12 +101,17 @@ function render(charge) {
   $('amount').textContent = charge.chargeCurrency === 'USDC' ? fmtUsdc(charge.amountChargeCurrency) : fmtBrl(charge.amountBrl);
   $('amountAlt').textContent = charge.chargeCurrency === 'USDC' ? '≈ ' + fmtBrl(charge.amountBrl) : '≈ ' + fmtUsdc(charge.amountUsdc);
   $('settlementNote').textContent = t.note;
+  const exp = charge.expiresAt ? Date.parse(charge.expiresAt) : NaN;
+  if (!Number.isNaN(exp) && !['confirmed','settling','completed','expired','cancelled','failed'].includes(charge.status)) {
+    const secs = Math.max(0, Math.round((exp - Date.now()) / 1000));
+    $('expiry').textContent = t.expiresIn + ' ' + Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
+  } else { $('expiry').textContent = ''; }
 
   const done = ['confirmed', 'settling', 'completed'].includes(charge.status);
   $('receipt').classList.toggle('hidden', !done);
   if (done) {
     $('receiptTitle').textContent = t.paid;
-    $('receiptDetail').textContent = (charge.merchantName || '') + ' · ' + fmtBrl(charge.amountBrl) + ' · ' + charge.id;
+    $('receiptDetail').textContent = (charge.merchantName || '') + ' · ' + fmtBrl(charge.amountBrl) + ' · ' + (charge.status === 'completed' ? t.completed : t.settling);
     $('status').textContent = '';
     $('methods').classList.add('hidden');
     $('instrument').classList.add('hidden');
@@ -156,7 +163,7 @@ function showInstrument(charge) {
   }
   $('qr').innerHTML = '';
   new QRCode($('qr'), { text: qrText, width: 220, height: 220 });
-  $('copyBtn').onclick = () => navigator.clipboard.writeText($('copy').value);
+  $('copyBtn').onclick = async () => { await navigator.clipboard.writeText($('copy').value); $('copyBtn').textContent = t.copied; setTimeout(() => { $('copyBtn').textContent = t.copy; }, 2000); };
 }
 async function choose(method) {
   try {
