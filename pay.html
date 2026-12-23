@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nexa — Pagar</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+  body{background:#020617;color:#fff;font-family:Inter,system-ui,sans-serif}
+  .glass{background:rgba(15,23,42,.86);border:1px solid rgba(148,163,184,.18)}
+  textarea,input{background:#020617;border:1px solid #334155;color:#fff}
+</style>
+<script src="/attribution.js" defer></script>
+</head>
+<body>
+<main class="max-w-xl mx-auto px-5 py-10">
+  <div class="font-black text-xl mb-6">Nexa</div>
+  <section class="glass rounded-3xl p-7">
+    <div id="merchant" class="text-cyan-300 font-bold"></div>
+    <div id="description" class="text-slate-400 mt-1"></div>
+    <div id="amount" class="text-4xl font-black mt-4">…</div>
+    <div id="amountAlt" class="text-slate-400 mt-1"></div>
+    <div id="status" class="mt-5 text-slate-300" role="status" aria-live="polite"></div>
+    <div id="expiry" class="mt-1 text-sm text-amber-300" role="timer"></div>
+
+    <div id="amountForm" class="hidden mt-6">
+      <label for="payerAmount" id="amountLabel" class="text-sm text-slate-400"></label>
+      <input id="payerAmount" class="w-full p-4 rounded-xl mt-2 text-2xl font-black" inputmode="decimal" placeholder="0,00">
+      <button id="amountBtn" class="w-full bg-emerald-500 p-4 rounded-xl font-black mt-3"></button>
+    </div>
+
+    <div id="methods" class="hidden mt-6 grid gap-3"></div>
+
+    <div id="instrument" class="hidden mt-6">
+      <div id="qr" class="bg-white rounded-2xl p-4 inline-block"></div>
+      <textarea id="copy" class="w-full rounded-xl p-3 mt-4 h-24 text-xs" readonly></textarea>
+      <button id="copyBtn" class="w-full bg-cyan-500 p-3 rounded-xl font-black mt-3"></button>
+      <div id="instrumentNote" class="text-sm text-amber-300 mt-3"></div>
+    </div>
+
+    <div id="receipt" class="hidden mt-6 bg-emerald-500/15 border border-emerald-400/40 rounded-2xl p-6 text-center">
+      <div id="receiptTitle" class="text-3xl font-black text-emerald-300"></div>
+      <div id="receiptDetail" class="text-slate-300 mt-2"></div>
+    </div>
+
+    <p id="settlementNote" class="text-xs text-slate-500 mt-6"></p>
+  </section>
+</main>
+<script>
+// Página do pagador (Fase 1). Uso: /pay.html?t=<token da cobrança>
+// ou /pay.html?link=<token do link de pagamento>.
+// Confirmação de pagamento ≠ liquidação: o recibo é da confirmação;
+// a liquidação ao lojista pode levar até 2 horas.
+const API = 'https://nexa-backend-p2u0.onrender.com/api/v1';
+const params = new URLSearchParams(location.search);
+const chargeToken = params.get('t');
+const linkToken = params.get('link');
+const lang = (navigator.language || 'pt').slice(0, 2);
+const T = {
+  pt: { payPix: 'Pagar com Pix', payUsdc: 'Pagar com USDC (Polygon)', copy: 'Copiar código',
+        waiting: 'Aguardando pagamento…', detected: 'Pagamento detectado, confirmando…',
+        paid: 'Pagamento confirmado', settling: 'Liquidação à loja em andamento (até 2 horas).', completed: 'Liquidação concluída.', copied: 'Copiado ✓', expiresIn: 'Expira em', expired: 'Cobrança expirada. Peça uma nova cobrança à loja ou fale com o suporte: contato@trynexa.com.br',
+        cancelled: 'Cobrança cancelada. Peça uma nova cobrança à loja.', failed: 'Pagamento não concluído. Peça uma nova cobrança à loja ou fale com o suporte: contato@trynexa.com.br',
+        amountLabel: 'Valor do pagamento', amountBtn: 'Continuar',
+        note: 'Pagamento confirmado libera o recibo. A liquidação ao lojista pode levar até 2 horas.',
+        loadError: 'Não foi possível carregar a cobrança.' },
+  en: { payPix: 'Pay with Pix', payUsdc: 'Pay with USDC (Polygon)', copy: 'Copy code',
+        waiting: 'Waiting for payment…', detected: 'Payment detected, confirming…',
+        paid: 'Payment confirmed', settling: 'Settlement to the store is in progress (up to 2 hours).', completed: 'Settlement completed.', copied: 'Copied ✓', expiresIn: 'Expires in', expired: 'This charge has expired. Ask the store for a new charge or contact support: contato@trynexa.com.br',
+        cancelled: 'Charge cancelled. Ask the store for a new charge.', failed: 'Payment not completed. Ask the store for a new charge or contact support: contato@trynexa.com.br',
+        amountLabel: 'Payment amount', amountBtn: 'Continue',
+        note: 'Confirmed payment releases your receipt. Settlement to the store may take up to 2 hours.',
+        loadError: 'Could not load this charge.' },
+  es: { payPix: 'Pagar con Pix', payUsdc: 'Pagar con USDC (Polygon)', copy: 'Copiar código',
+        waiting: 'Esperando el pago…', detected: 'Pago detectado, confirmando…',
+        paid: 'Pago confirmado', settling: 'Liquidación a la tienda en curso (hasta 2 horas).', completed: 'Liquidación completada.', copied: 'Copiado ✓', expiresIn: 'Vence en', expired: 'Este cargo venció. Pide un nuevo cargo a la tienda o escribe a contato@trynexa.com.br',
+        cancelled: 'Cargo cancelado. Pide un nuevo cargo a la tienda.', failed: 'Pago no completado. Pide un nuevo cargo a la tienda o escribe a contato@trynexa.com.br',
+        amountLabel: 'Valor del pago', amountBtn: 'Continuar',
+        note: 'El pago confirmado libera tu recibo. La liquidación a la tienda puede tardar hasta 2 horas.',
+        loadError: 'No se pudo cargar el cargo.' },
+};
+const t = T[lang] || T.pt;
+document.documentElement.lang = lang === 'en' ? 'en' : lang === 'es' ? 'es' : 'pt-BR';
+const $ = id => document.getElementById(id);
+let currentToken = chargeToken;
+let pollTimer = null;
+
+async function req(path, opt = {}) {
+  const r = await fetch(API + path, { ...opt, headers: { 'Content-Type': 'application/json', ...(opt.headers || {}) } });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.message || t.loadError);
+  return d;
+}
+function fmtBrl(v) { return 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 }); }
+function fmtUsdc(v) { return Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 }) + ' USDC'; }
+
+function render(charge) {
+  $('merchant').textContent = charge.merchantName || '';
+  $('description').textContent = charge.description || '';
+  $('amount').textContent = charge.chargeCurrency === 'USDC' ? fmtUsdc(charge.amountChargeCurrency) : fmtBrl(charge.amountBrl);
+  $('amountAlt').textContent = charge.chargeCurrency === 'USDC' ? '≈ ' + fmtBrl(charge.amountBrl) : '≈ ' + fmtUsdc(charge.amountUsdc);
+  $('settlementNote').textContent = t.note;
+  const exp = charge.expiresAt ? Date.parse(charge.expiresAt) : NaN;
+  if (!Number.isNaN(exp) && !['confirmed','settling','completed','expired','cancelled','failed'].includes(charge.status)) {
+    const secs = Math.max(0, Math.round((exp - Date.now()) / 1000));
+    $('expiry').textContent = t.expiresIn + ' ' + Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
+  } else { $('expiry').textContent = ''; }
+
+  const done = ['confirmed', 'settling', 'completed'].includes(charge.status);
+  $('receipt').classList.toggle('hidden', !done);
+  if (done) {
+    $('receiptTitle').textContent = t.paid;
+    $('receiptDetail').textContent = (charge.merchantName || '') + ' · ' + fmtBrl(charge.amountBrl) + ' · ' + (charge.status === 'completed' ? t.completed : t.settling);
+    $('status').textContent = '';
+    $('methods').classList.add('hidden');
+    $('instrument').classList.add('hidden');
+    if (pollTimer) clearInterval(pollTimer);
+    return;
+  }
+  if (charge.status === 'expired') { $('status').textContent = t.expired; stop(); return; }
+  if (charge.status === 'cancelled') { $('status').textContent = t.cancelled; stop(); return; }
+  if (charge.status === 'failed') { $('status').textContent = t.failed; stop(); return; }
+  $('status').textContent = charge.status === 'payment_detected' ? t.detected : t.waiting;
+
+  const methods = $('methods');
+  methods.innerHTML = '';
+  if (!charge.paymentInstrument) {
+    methods.classList.remove('hidden');
+    (charge.availableMethods || []).forEach(m => {
+      const b = document.createElement('button');
+      b.className = 'w-full bg-emerald-500 p-4 rounded-xl font-black';
+      b.textContent = m === 'pix' ? t.payPix : t.payUsdc;
+      b.onclick = () => choose(m);
+      methods.appendChild(b);
+    });
+  } else {
+    methods.classList.add('hidden');
+    showInstrument(charge);
+  }
+}
+function stop() {
+  $('methods').classList.add('hidden');
+  $('instrument').classList.add('hidden');
+  if (pollTimer) clearInterval(pollTimer);
+}
+function showInstrument(charge) {
+  const ins = charge.paymentInstrument;
+  $('instrument').classList.remove('hidden');
+  $('copyBtn').textContent = t.copy;
+  let qrText = '';
+  if (ins.type === 'pix') {
+    qrText = ins.pixCopyPaste;
+    $('copy').value = ins.pixCopyPaste;
+    $('instrumentNote').textContent = '';
+  } else {
+    // EIP-681: USDC nativo Polygon, valor preenchido.
+    const units = Math.round(Number(ins.amountUsdc) * 1e6);
+    qrText = 'ethereum:0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359@137/transfer?address=' +
+      ins.depositAddress + '&uint256=' + units;
+    $('copy').value = ins.depositAddress + (ins.memo ? '\nMemo: ' + ins.memo : '');
+    $('instrumentNote').textContent = ins.warning || '';
+  }
+  $('qr').innerHTML = '';
+  new QRCode($('qr'), { text: qrText, width: 220, height: 220 });
+  $('copyBtn').onclick = async () => { await navigator.clipboard.writeText($('copy').value); $('copyBtn').textContent = t.copied; setTimeout(() => { $('copyBtn').textContent = t.copy; }, 2000); };
+}
+async function choose(method) {
+  try {
+    const charge = await req('/public/charges/' + currentToken + '/method', {
+      method: 'POST', body: JSON.stringify({ method }),
+    });
+    render(charge);
+  } catch (e) { $('status').textContent = e.message; }
+}
+async function poll() {
+  if (!currentToken) return;
+  try { render(await req('/public/charges/' + currentToken)); } catch (e) { /* mantém a tela */ }
+}
+async function start() {
+  try {
+    let charge;
+    if (linkToken) {
+      try {
+        charge = await req('/public/payment-links/' + linkToken);
+      } catch (e) {
+        // Link de valor aberto: pede o valor ao pagador.
+        $('amountForm').classList.remove('hidden');
+        $('amountLabel').textContent = t.amountLabel;
+        $('amountBtn').textContent = t.amountBtn;
+        $('amountBtn').onclick = async () => {
+          const amount = Number(String($('payerAmount').value).replace(/\./g, '').replace(',', '.'));
+          try {
+            const c = await req('/public/payment-links/' + linkToken, {
+              method: 'POST', body: JSON.stringify({ amount }),
+            });
+            $('amountForm').classList.add('hidden');
+            currentToken = c.publicToken;
+            render(c);
+            pollTimer = setInterval(poll, 3000);
+          } catch (err) { $('status').textContent = err.message; }
+        };
+        return;
+      }
+      currentToken = charge.publicToken;
+      render(charge);
+      pollTimer = setInterval(poll, 3000);
+      return;
+    }
+    charge = await req('/public/charges/' + chargeToken);
+    currentToken = charge.publicToken || chargeToken;
+    render(charge);
+    pollTimer = setInterval(poll, 3000);
+  } catch (e) {
+    $('status').textContent = e.message;
+  }
+}
+start();
+</script>
+</body>
+</html>
