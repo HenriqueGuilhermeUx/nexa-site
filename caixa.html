@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nexa — Caixa</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body{background:#020617;color:#fff;font-family:Inter,system-ui,sans-serif}
+  .glass{background:rgba(15,23,42,.86);border:1px solid rgba(148,163,184,.18)}
+  input{background:#020617;border:1px solid #334155;color:#fff}
+  .key{background:#0f172a;border:1px solid #334155;border-radius:1rem;padding:1.1rem;font-size:1.5rem;font-weight:800}
+  .key:active{background:#1e293b}
+</style>
+<script src="/attribution.js" defer></script>
+</head>
+<body>
+<main class="max-w-md mx-auto px-5 py-8">
+  <div class="font-black text-xl mb-1">Nexa <span class="text-cyan-300">Caixa</span></div>
+  <div id="store" class="text-slate-400 text-sm mb-5"></div>
+
+  <!-- Login do operador: slug na URL (?loja=slug&placa=01) + PIN -->
+  <section id="login" class="glass rounded-3xl p-6">
+    <label class="text-sm text-slate-400">Loja (slug)</label>
+    <input id="slug" class="w-full p-3 rounded-xl mt-1 mb-3" autocomplete="off">
+    <label class="text-sm text-slate-400">Placa (opcional, ex.: 01)</label>
+    <input id="placa" class="w-full p-3 rounded-xl mt-1 mb-3" inputmode="numeric" autocomplete="off">
+    <label class="text-sm text-slate-400">PIN do operador</label>
+    <input id="pin" type="password" inputmode="numeric" maxlength="6" class="w-full p-4 rounded-xl mt-1 text-2xl tracking-[.5em] text-center">
+    <button id="loginBtn" class="w-full bg-emerald-500 p-4 rounded-xl font-black mt-4">Entrar</button>
+    <div id="loginErr" class="text-rose-300 text-sm mt-3"></div>
+  </section>
+
+  <!-- Calculadora do caixa -->
+  <section id="till" class="hidden">
+    <div class="glass rounded-3xl p-6">
+      <div class="flex gap-2 mb-4">
+        <button id="curBrl" class="flex-1 p-3 rounded-xl font-black bg-cyan-500">R$ BRL</button>
+        <button id="curUsdc" class="flex-1 p-3 rounded-xl font-black bg-slate-800">USDC</button>
+      </div>
+      <div id="amount" class="text-5xl font-black text-center py-3">0,00</div>
+      <input id="note" class="w-full p-3 rounded-xl mb-4" placeholder="Observação (ex.: Mesa 4)" maxlength="120">
+      <div class="grid grid-cols-3 gap-2" id="keys"></div>
+      <button id="chargeBtn" class="w-full bg-emerald-500 p-4 rounded-xl font-black mt-4 text-lg">Cobrar</button>
+      <div id="tillErr" class="text-rose-300 text-sm mt-3"></div>
+    </div>
+
+    <div id="waiting" class="hidden glass rounded-3xl p-6 mt-4 text-center">
+      <div class="text-slate-400">Aguardando pagamento na placa</div>
+      <div id="waitAmount" class="text-4xl font-black mt-2"></div>
+      <div id="waitCountdown" class="text-amber-300 mt-2"></div>
+      <button id="cancelBtn" class="w-full bg-rose-600 p-3 rounded-xl font-black mt-4">Cancelar cobrança</button>
+    </div>
+
+    <div id="paid" class="hidden bg-emerald-500/15 border border-emerald-400/40 rounded-3xl p-6 mt-4 text-center">
+      <div class="text-3xl font-black text-emerald-300">PAGO</div>
+      <div id="paidDetail" class="text-slate-200 mt-2"></div>
+    </div>
+
+    <div class="glass rounded-3xl p-6 mt-4">
+      <div class="font-bold mb-3">Últimas vendas</div>
+      <div id="recent" class="text-sm text-slate-300 space-y-2"></div>
+      <button id="logoutBtn" class="text-slate-400 text-sm mt-4 underline">Sair</button>
+    </div>
+    <p class="text-xs text-slate-500 mt-4">Confirmação de pagamento libera o balcão. A liquidação ao lojista pode levar até 2 horas.</p>
+  </section>
+</main>
+<script>
+// Link de caixa do operador (Fase 2 presencial). Uso: /caixa.html?loja=<slug>&placa=01
+// Backend atrás de flag (off) e mock Transfero. Polling de 2s; som/vibração na confirmação.
+const API = 'https://nexa-backend-p2u0.onrender.com/api/v1';
+const $ = id => document.getElementById(id);
+const qs = new URLSearchParams(location.search);
+let token = sessionStorage.getItem('posToken') || '';
+let currency = 'BRL';
+let cents = 0; // valor digitado em centavos (BRL) ou centésimos de USDC
+let activeCharge = null;
+let lastConfirmedSince = new Date().toISOString();
+let audioCtx = null;
+
+async function api(path, opt = {}) {
+  const r = await fetch(API + path, { ...opt, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(opt.headers || {}) } });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.message || ('Erro ' + r.status));
+  return data;
+}
+function fmt(v, cur) {
+  return cur === 'USDC'
+    ? Number(v).toFixed(2).replace('.', ',') + ' USDC'
+    : 'R$ ' + Number(v).toFixed(2).replace('.', ',');
+}
+function renderAmount() { $('amount').textContent = fmt(cents / 100, currency); }
+
+// Teclado numérico gigante
+['1','2','3','4','5','6','7','8','9','C','0','⌫'].forEach(k => {
+  const b = document.createElement('button');
+  b.className = 'key'; b.textContent = k;
+  b.onclick = () => {
+    if (k === 'C') cents = 0;
+    else if (k === '⌫') cents = Math.floor(cents / 10);
+    else if (cents < 100000000) cents = cents * 10 + Number(k);
+    renderAmount();
+  };
+  $('keys').appendChild(b);
+});
+$('curBrl').onclick = () => setCurrency('BRL');
+$('curUsdc').onclick = () => setCurrency('USDC');
+function setCurrency(c) {
+  currency = c;
+  $('curBrl').className = 'flex-1 p-3 rounded-xl font-black ' + (c === 'BRL' ? 'bg-cyan-500' : 'bg-slate-800');
+  $('curUsdc').className = 'flex-1 p-3 rounded-xl font-black ' + (c === 'USDC' ? 'bg-cyan-500' : 'bg-slate-800');
+  renderAmount();
+}
+
+function beep() {
+  // Login por PIN conta como gesto do usuário p/ desbloquear áudio.
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    [880, 1174, 1568].forEach((f, i) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.frequency.value = f; o.connect(g); g.connect(audioCtx.destination);
+      g.gain.setValueAtTime(0.25, audioCtx.currentTime + i * 0.18);
+      o.start(audioCtx.currentTime + i * 0.18);
+      o.stop(audioCtx.currentTime + i * 0.18 + 0.16);
+    });
+  } catch (e) { /* som é reforço; tela verde + vibração continuam */ }
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+}
+
+async function login() {
+  $('loginErr').textContent = '';
+  try {
+    const data = await api('/pos/auth', {
+      method: 'POST',
+      body: JSON.stringify({ slug: $('slug').value.trim(), pin: $('pin').value.trim(), terminalCode: $('placa').value.trim() || undefined }),
+    });
+    token = data.token;
+    sessionStorage.setItem('posToken', token);
+    $('store').textContent = (data.merchant.name || data.merchant.slug) + ' · ' + data.operator.name + (data.terminal ? ' · Placa ' + data.terminal.code : '');
+    $('login').classList.add('hidden');
+    $('till').classList.remove('hidden');
+    lastConfirmedSince = new Date().toISOString();
+    refreshRecent();
+  } catch (e) { $('loginErr').textContent = e.message; }
+}
+$('loginBtn').onclick = login;
+$('logoutBtn').onclick = async () => {
+  try { await api('/pos/logout', { method: 'POST' }); } catch (e) {}
+  token = ''; sessionStorage.removeItem('posToken'); location.reload();
+};
+
+$('chargeBtn').onclick = async () => {
+  $('tillErr').textContent = '';
+  if (cents <= 0) { $('tillErr').textContent = 'Digite o valor.'; return; }
+  try {
+    activeCharge = await api('/pos/charges', {
+      method: 'POST',
+      body: JSON.stringify({
+        amount: cents / 100, chargeCurrency: currency,
+        description: $('note').value.trim() || undefined,
+        clientRequestId: 'caixa-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+      }),
+    });
+    $('paid').classList.add('hidden');
+    $('waiting').classList.remove('hidden');
+    $('waitAmount').textContent = fmt(activeCharge.amountChargeCurrency, activeCharge.chargeCurrency);
+  } catch (e) { $('tillErr').textContent = e.message; }
+};
+$('cancelBtn').onclick = async () => {
+  if (!activeCharge) return;
+  try {
+    await api('/pos/charges/' + activeCharge.id + '/cancel', { method: 'POST' });
+    activeCharge = null;
+    $('waiting').classList.add('hidden');
+    refreshRecent();
+  } catch (e) { $('tillErr').textContent = e.message; }
+};
+
+const STATUS = { awaiting_payment: 'aguardando', payment_detected: 'detectado', confirmed: 'confirmado', settling: 'liquidando', completed: 'concluída', expired: 'expirada', cancelled: 'cancelada', failed: 'falhou' };
+async function refreshRecent() {
+  if (!token) return;
+  try {
+    const rows = await api('/pos/charges/recent?limit=10');
+    $('recent').innerHTML = rows.length
+      ? rows.map(r => '<div class="flex justify-between"><span>' + fmt(r.amountChargeCurrency, r.chargeCurrency) + (r.description ? ' · ' + r.description.replace(/</g, '&lt;') : '') + '</span><span class="text-slate-400">' + (STATUS[r.status] || r.status) + '</span></div>').join('')
+      : '<div class="text-slate-500">Nenhuma venda ainda.</div>';
+  } catch (e) { /* polling tolera falha de rede */ }
+}
+
+// Polling 2s: confirmação nova -> tela verde + som + vibração.
+setInterval(async () => {
+  if (!token) return;
+  if (activeCharge) {
+    const left = Math.max(0, Math.floor((new Date(activeCharge.expiresAt) - Date.now()) / 1000));
+    $('waitCountdown').textContent = left > 0 ? 'Expira em ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : 'Expirando…';
+  }
+  try {
+    const confirmed = await api('/pos/confirmed?since=' + encodeURIComponent(lastConfirmedSince));
+    for (const c of confirmed) {
+      lastConfirmedSince = c.confirmedAt;
+      beep();
+      $('paidDetail').textContent = 'Pagamento de ' + fmt(c.amountChargeCurrency, c.chargeCurrency) + ' confirmado.';
+      $('paid').classList.remove('hidden');
+      if (activeCharge && activeCharge.id === c.id) {
+        activeCharge = null;
+        $('waiting').classList.add('hidden');
+        cents = 0; $('note').value = ''; renderAmount();
+      }
+    }
+    if (confirmed.length) refreshRecent();
+  } catch (e) { /* rede do balcão: próximo ciclo tenta de novo */ }
+}, 2000);
+
+$('slug').value = qs.get('loja') || '';
+$('placa').value = qs.get('placa') || '';
+renderAmount();
+</script>
+</body>
+</html>

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nexa — Pagar na loja</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body{background:#020617;color:#fff;font-family:Inter,system-ui,sans-serif}
+  .glass{background:rgba(15,23,42,.86);border:1px solid rgba(148,163,184,.18)}
+</style>
+<script src="/attribution.js" defer></script>
+</head>
+<body>
+<main class="max-w-xl mx-auto px-5 py-10">
+  <div class="font-black text-xl mb-6">Nexa</div>
+  <section class="glass rounded-3xl p-7 text-center">
+    <div id="merchant" class="text-cyan-300 font-bold text-lg">…</div>
+    <div id="terminal" class="text-slate-400 text-sm mt-1"></div>
+
+    <!-- Modo espera: nenhum valor digitado pelo cliente; quem lança é o operador. -->
+    <div id="idle" class="py-10">
+      <div class="text-2xl font-black">Aguardando cobrança</div>
+      <div class="text-slate-400 mt-2">Peça ao atendente para lançar o valor.<br>
+      <span class="text-slate-500">Waiting for the cashier to enter the amount.</span></div>
+    </div>
+
+    <!-- Modo ativo: cobrança do motor, valor vindo do servidor. -->
+    <div id="active" class="hidden py-6">
+      <div id="description" class="text-slate-400"></div>
+      <div id="amount" class="text-5xl font-black mt-3"></div>
+      <div id="amountAlt" class="text-slate-400 mt-1"></div>
+      <div id="countdown" class="text-amber-300 mt-3"></div>
+      <a id="payLink" href="#" class="block w-full bg-emerald-500 p-4 rounded-xl font-black mt-6 text-lg">Pagar / Pay</a>
+      <div class="text-xs text-slate-500 mt-3">Confira o nome da loja acima antes de pagar. / Check the store name above before paying.</div>
+    </div>
+
+    <div id="err" class="hidden py-10 text-rose-300"></div>
+    <p class="text-xs text-slate-500 mt-6">Pagamento confirmado libera o recibo no balcão. A liquidação ao lojista pode levar até 2 horas.</p>
+  </section>
+</main>
+<script>
+// Placa QR fixa (Fase 2 presencial). Uso: /placa.html?loja=<slug>&placa=01
+// A placa é link dinâmico, não QR Pix estático. Polling de 2s busca a
+// cobrança ativa do terminal; pagar acontece na pay.html (mesma cobrança).
+const API = 'https://nexa-backend-p2u0.onrender.com/api/v1';
+const $ = id => document.getElementById(id);
+const qs = new URLSearchParams(location.search);
+const slug = qs.get('loja') || '';
+const code = qs.get('placa') || '';
+let currentToken = null;
+
+function fmt(v, cur) {
+  return cur === 'USDC'
+    ? Number(v).toFixed(2).replace('.', ',') + ' USDC'
+    : 'R$ ' + Number(v).toFixed(2).replace('.', ',');
+}
+
+async function poll() {
+  if (!slug) { $('err').textContent = 'Placa sem loja (?loja=slug).'; $('err').classList.remove('hidden'); $('idle').classList.add('hidden'); return; }
+  try {
+    const path = '/public/terminals/' + encodeURIComponent(slug) + (code ? '/' + encodeURIComponent(code) : '') + '/active-charge';
+    const r = await fetch(API + path);
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.message || ('Erro ' + r.status));
+    $('err').classList.add('hidden');
+    $('merchant').textContent = data.merchantName || slug;
+    $('terminal').textContent = data.terminal ? 'Placa ' + data.terminal.code + (data.terminal.label ? ' · ' + data.terminal.label : '') : '';
+    if (data.state === 'active' && data.charge) {
+      const c = data.charge;
+      $('idle').classList.add('hidden');
+      $('active').classList.remove('hidden');
+      $('description').textContent = c.description || '';
+      $('amount').textContent = fmt(c.amountChargeCurrency, c.chargeCurrency);
+      $('amountAlt').textContent = c.chargeCurrency === 'BRL' ? '≈ ' + fmt(c.amountUsdc, 'USDC') : '≈ ' + fmt(c.amountBrl, 'BRL');
+      const left = Math.max(0, Math.floor((new Date(c.expiresAt) - Date.now()) / 1000));
+      $('countdown').textContent = 'Expira em ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+      if (currentToken !== c.publicToken) {
+        currentToken = c.publicToken;
+        $('payLink').href = '/pay.html?t=' + encodeURIComponent(c.publicToken);
+      }
+    } else {
+      currentToken = null;
+      $('active').classList.add('hidden');
+      $('idle').classList.remove('hidden');
+    }
+  } catch (e) {
+    $('err').textContent = e.message;
+    $('err').classList.remove('hidden');
+  }
+}
+poll();
+setInterval(poll, 2000);
+</script>
+</body>
+</html>
