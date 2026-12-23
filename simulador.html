@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador de preço | Nexa — dois bolsos, preço na cara</title>
+<meta name="description" content="Simule sem login quanto custa converter entre reais e dólar digital na Nexa: taxa de 3,99% (Premium 2,99%), mínimo de R$ 150, sem letra miúda.">
+<style>
+  :root{color-scheme:dark;--bg:#020617;--panel:#0b1220;--line:#1e293b;--text:#f1f5f9;--muted:#cbd5e1;--accent:#22d3ee;--accent-text:#082f3a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,sans-serif;line-height:1.55}
+  a{color:var(--accent)}
+  a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  .wrap{max-width:960px;margin:0 auto;padding:24px 20px 64px}
+  nav{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:8px 0 24px}
+  .brand{font-weight:900;font-size:22px;color:var(--text);text-decoration:none;letter-spacing:.08em}
+  .btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 22px;border-radius:14px;background:var(--accent);color:var(--accent-text);font-weight:900;text-decoration:none;border:0;cursor:pointer;font-size:16px}
+  .btn.secondary{background:transparent;color:var(--text);border:1px solid var(--line)}
+  h1{font-size:clamp(34px,6vw,56px);line-height:1.05;margin:12px 0}
+  .lead{font-size:19px;color:var(--muted);max-width:720px}
+  .notice{border:1px solid #155e75;background:#082f3a;border-radius:16px;padding:16px 18px;margin:22px 0;color:#e0f2fe}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:22px 0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:22px}
+  .card h2,.card h3{margin-top:0}
+  .kicker{color:var(--accent);font-weight:900;letter-spacing:.12em;font-size:12px;text-transform:uppercase}
+  label{display:block;font-weight:800;margin:16px 0 6px}
+  input,select{width:100%;min-height:48px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#020617;color:var(--text);font-size:17px}
+  .hint{color:var(--muted);font-size:14px;margin-top:6px}
+  .answers{list-style:none;margin:0;padding:0}
+  .answers li{border-top:1px solid var(--line);padding:14px 0}
+  .answers li:first-child{border-top:0}
+  .answers b{display:block;font-size:18px}
+  .answers span{color:var(--muted)}
+  .big{font-size:30px;font-weight:900}
+  .error{color:#fca5a5;font-weight:700;min-height:24px}
+  footer{color:var(--muted);font-size:14px;margin-top:36px;border-top:1px solid var(--line);padding-top:18px}
+</style>
+<script src="/attribution.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <nav aria-label="Principal">
+    <a class="brand" href="/">NEXA</a>
+    <a class="btn secondary" href="/lista-espera">Entrar na lista de espera</a>
+  </nav>
+
+  <p class="kicker">Dois bolsos. Uma conta. Preço na cara.</p>
+  <h1>Quanto custa converter? Veja antes de criar conta.</h1>
+  <p class="lead">Reais para o dia a dia na <strong>Conta em reais</strong>. Dólar digital guardado por você no <strong>Cofre em dólar digital</strong>. Converter entre os dois custa <strong>3,99%</strong> — ou <strong>2,99%</strong> no Premium. Sem login, sem CPF, sem letra miúda.</p>
+
+  <div class="notice" role="note">
+    <strong>Abertura de contas pausada no momento.</strong> Entrar na lista de espera não cria conta, não pede depósito e não promete data. Quem já tem conta continua acessando normalmente. A Nexa é uma interface: ela não é banco e não promete rendimento.
+  </div>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="bolso-reais">
+      <p class="kicker">Bolso 1</p>
+      <h2 id="bolso-reais">Conta em reais</h2>
+      <p>Para gastar no dia a dia. <strong>Em preparação</strong>: esse bolso abre em ondas, para quem estiver na lista de espera e concluir a verificação de identidade. Hoje ele não recebe depósito de novos clientes.</p>
+    </section>
+    <section class="card" aria-labelledby="bolso-cofre">
+      <p class="kicker">Bolso 2</p>
+      <h2 id="bolso-cofre">Cofre em dólar digital</h2>
+      <p>USDC guardado por você, com seu login e biometria — sem frase-semente para anotar. A Nexa não move esse dinheiro sem você.</p>
+    </section>
+  </div>
+
+  <section class="card" aria-labelledby="sim-titulo">
+    <h2 id="sim-titulo">Simulador público</h2>
+    <form id="sim-form" novalidate>
+      <label for="sim-direcao">O que você quer fazer?</label>
+      <select id="sim-direcao">
+        <option value="brl-usdc">Colocar reais e receber dólar digital (USDC)</option>
+        <option value="usdc-brl">Converter dólar digital (USDC) de volta para reais</option>
+      </select>
+
+      <label for="sim-valor" id="sim-valor-label">Valor em reais (R$)</label>
+      <input id="sim-valor" inputmode="decimal" autocomplete="off" value="500" aria-describedby="sim-valor-hint">
+      <p class="hint" id="sim-valor-hint">Mínimo para pessoa física: R$ 150 por conversão.</p>
+
+      <label for="sim-plano">Seu plano</label>
+      <select id="sim-plano">
+        <option value="padrao">Padrão — taxa de 3,99%</option>
+        <option value="premium">Premium — taxa de 2,99% (R$ 19,90/mês)</option>
+      </select>
+
+      <label for="sim-cotacao">Cotação de referência (R$ por US$ 1)</label>
+      <input id="sim-cotacao" inputmode="decimal" autocomplete="off" placeholder="Ex.: 5,40" aria-describedby="sim-cotacao-hint">
+      <p class="hint" id="sim-cotacao-hint">Buscamos uma cotação pública de referência para você testar; você pode trocar o número. A cotação final é travada na hora da operação — esta simulação não trava preço.</p>
+
+      <p class="error" id="sim-erro" role="alert"></p>
+      <button class="btn" type="submit">Simular com preço na cara</button>
+    </form>
+
+    <div aria-live="polite" id="sim-resultado" style="margin-top:24px">
+      <p class="hint">Preencha e toque em simular: mostramos quanto sai, quanto custa, a cotação usada, quanto chega e quando chega — antes de qualquer botão de confirmar.</p>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="premium-titulo">
+      <p class="kicker">Premium</p>
+      <h3 id="premium-titulo">R$ 19,90/mês, pré-pago</h3>
+      <p>Taxa de conversão de 2,99% em vez de 3,99%. É pré-pago: você paga o mês e usa o mês, sem vencimento escondido e sem multa para cancelar — o período já pago continua valendo. A economia de 1 ponto percentual empata a mensalidade ao converter cerca de R$ 1.990 no mês.</p>
+    </section>
+    <section class="card" aria-labelledby="pj-titulo">
+      <p class="kicker">Para empresas</p>
+      <h3 id="pj-titulo">Checkout PJ: cobrança mínima de R$ 50</h3>
+      <p>Taxa de 3,99% por cobrança, com taxa mínima de R$ 4,99. O recebimento de Pix de clientes no checkout está em preparação com nosso parceiro financeiro; por isso a porta de hoje é a lista de espera, não a abertura de conta PJ.</p>
+      <p><a href="/lista-espera">Entrar na lista de espera</a> · <a href="/pj">Conhecer a Nexa PJ</a></p>
+    </section>
+  </div>
+
+  <section class="card" aria-labelledby="quando-titulo">
+    <h2 id="quando-titulo">Quando chega, sem promessa de “na hora”</h2>
+    <p>Confirmação não é liquidação. Depois que o Pix é confirmado, a conversão liquida <strong>em até 2 horas em horário comercial</strong>. Fora do horário comercial, pode levar mais. Na operação real, você acompanha cada etapa: Pix recebido → convertendo → no seu cofre (ou de volta na sua conta).</p>
+    <p><a class="btn" href="/lista-espera">Entrar na lista de espera</a></p>
+  </section>
+
+  <footer>
+    <p>Simulação educativa com cotação de referência: o valor final depende da cotação travada na operação. Dólar digital (USDC) não é depósito bancário e a Nexa não promete rendimento, valorização ou data de abertura. Dúvidas: fale com a equipe Nexa pelos canais oficiais em <a href="/suporte">/suporte</a>. A Maya ajuda dentro do app; a equipe Nexa atende pessoas.</p>
+  </footer>
+</div>
+
+<script>
+'use strict';
+var NEXA_PRICING = {
+  standardPercent: 3.99,
+  premiumPercent: 2.99,
+  premiumMonthlyBrl: 19.90,
+  minPersonalBrl: 150,
+  checkoutMinBrl: 50,
+  checkoutMinFeeBrl: 4.99
+};
+
+function parsePtNumber(value) {
+  var text = String(value == null ? '' : value).trim().replace(/R\$/gi, '').replace(/\s/g, '');
+  if (!text) return NaN;
+  if (text.indexOf(',') >= 0) text = text.replace(/\./g, '').replace(',', '.');
+  var n = Number(text);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+function simulateConversion(input) {
+  var direction = input.direction === 'usdc-brl' ? 'usdc-brl' : 'brl-usdc';
+  var percent = input.plan === 'premium' ? NEXA_PRICING.premiumPercent : NEXA_PRICING.standardPercent;
+  var amount = Number(input.amount);
+  var rate = Number(input.rateBrlPerUsd);
+  if (!Number.isFinite(amount) || amount <= 0) return { ok: false, error: 'Informe um valor maior que zero.' };
+  if (!Number.isFinite(rate) || rate <= 0) return { ok: false, error: 'Informe a cotação de referência (R$ por US$ 1) para ver quanto chega.' };
+  var amountBrl = direction === 'brl-usdc' ? amount : amount * rate;
+  if (amountBrl < NEXA_PRICING.minPersonalBrl) {
+    return { ok: false, error: 'O mínimo para pessoa física é R$ 150 por conversão. Abaixo disso, a taxa pesaria demais para você.' };
+  }
+  var feeBrl = amountBrl * percent / 100;
+  var netBrl = amountBrl - feeBrl;
+  var received = direction === 'brl-usdc' ? netBrl / rate : netBrl;
+  var otherPercent = input.plan === 'premium' ? NEXA_PRICING.standardPercent : NEXA_PRICING.premiumPercent;
+  var otherFeeBrl = amountBrl * otherPercent / 100;
+  return {
+    ok: true,
+    direction: direction,
+    percent: percent,
+    amountBrl: amountBrl,
+    feeBrl: feeBrl,
+    netBrl: netBrl,
+    received: received,
+    rateBrlPerUsd: rate,
+    premiumSavingBrl: Math.abs(otherFeeBrl - feeBrl)
+  };
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { NEXA_PRICING: NEXA_PRICING, parsePtNumber: parsePtNumber, simulateConversion: simulateConversion };
+}
+
+if (typeof document !== 'undefined') {
+  var fmtBrl = function (v) { return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); };
+  var fmtUsd = function (v) { return 'US$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var directionEl = document.getElementById('sim-direcao');
+  var amountEl = document.getElementById('sim-valor');
+  var amountLabel = document.getElementById('sim-valor-label');
+  var planEl = document.getElementById('sim-plano');
+  var rateEl = document.getElementById('sim-cotacao');
+  var rateHint = document.getElementById('sim-cotacao-hint');
+  var errorEl = document.getElementById('sim-erro');
+  var resultEl = document.getElementById('sim-resultado');
+  var rateSource = '';
+
+  function syncDirection() {
+    var toBrl = directionEl.value === 'usdc-brl';
+    amountLabel.textContent = toBrl ? 'Valor em dólar digital (USDC)' : 'Valor em reais (R$)';
+    if (toBrl && amountEl.value === '500') amountEl.value = '100';
+    if (!toBrl && amountEl.value === '100') amountEl.value = '500';
+  }
+  directionEl.addEventListener('change', syncDirection);
+
+  // Cotação pública de referência (dólar comercial). Se falhar, o campo
+  // fica manual: nunca inventamos um número.
+  if (typeof fetch === 'function') {
+    fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL')
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (data) {
+        var bid = data && data.USDBRL && Number(data.USDBRL.bid);
+        if (bid > 0 && !rateEl.value) {
+          rateEl.value = bid.toFixed(4).replace('.', ',');
+          var when = data.USDBRL.create_date || '';
+          rateSource = 'Cotação de referência pública (dólar comercial)' + (when ? ', de ' + when : '') + '.';
+          rateHint.textContent = rateSource + ' Você pode trocar o número. A cotação final é travada na hora da operação — esta simulação não trava preço.';
+        }
+      })
+      .catch(function () { /* campo manual */ });
+  }
+
+  document.getElementById('sim-form').addEventListener('submit', function (event) {
+    event.preventDefault();
+    var result = simulateConversion({
+      direction: directionEl.value,
+      plan: planEl.value,
+      amount: parsePtNumber(amountEl.value),
+      rateBrlPerUsd: parsePtNumber(rateEl.value)
+    });
+    if (!result.ok) {
+      errorEl.textContent = result.error;
+      resultEl.innerHTML = '';
+      return;
+    }
+    errorEl.textContent = '';
+    var toUsdc = result.direction === 'brl-usdc';
+    var sai = toUsdc
+      ? fmtBrl(result.amountBrl) + ' da sua Conta em reais (via Pix)'
+      : fmtUsd(parsePtNumber(amountEl.value)) + ' do seu Cofre em dólar digital (≈ ' + fmtBrl(result.amountBrl) + ')';
+    var chega = toUsdc
+      ? '≈ ' + fmtUsd(result.received) + ' em USDC no seu Cofre em dólar digital'
+      : '≈ ' + fmtBrl(result.received) + ' na sua conta de destino (Pix para a sua própria conta)';
+    var planoTexto = planEl.value === 'premium'
+      ? 'No plano padrão custaria ' + fmtBrl(result.feeBrl + result.premiumSavingBrl) + '; o Premium economiza ' + fmtBrl(result.premiumSavingBrl) + ' nesta conversão.'
+      : 'No Premium (2,99%) custaria ' + fmtBrl(result.feeBrl - result.premiumSavingBrl) + ' — economia de ' + fmtBrl(result.premiumSavingBrl) + ' nesta conversão, contra R$ 19,90/mês pré-pago.';
+    resultEl.innerHTML =
+      '<ol class="answers">' +
+      '<li><span>1 · Quanto sai, e de qual bolso</span><b>' + sai + '</b></li>' +
+      '<li><span>2 · Quanto custa</span><b>Taxa Nexa de ' + result.percent.toLocaleString('pt-BR') + '% = ' + fmtBrl(result.feeBrl) + '</b><span>' + planoTexto + '</span></li>' +
+      '<li><span>3 · Cotação usada e validade</span><b>' + fmtBrl(result.rateBrlPerUsd) + ' por US$ 1</b><span>' + (rateSource || 'Cotação de referência informada por você.') + ' Vale só para esta simulação; a final é travada na operação.</span></li>' +
+      '<li><span>4 · Quanto chega, e onde</span><b>' + chega + '</b></li>' +
+      '<li><span>5 · Quando chega</span><b>Em até 2 horas em horário comercial, após a confirmação do Pix</b><span>Confirmação não é liquidação. Você acompanha: Pix recebido → convertendo → concluído. Sem promessa de “na hora”.</span></li>' +
+      '</ol>';
+  });
+}
+</script>
+</body>
+</html>
