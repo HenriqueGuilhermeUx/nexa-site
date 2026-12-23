@@ -38,5 +38,8 @@ https://wallet.trynexa.com.br/recuperar-senha.html https://trynexa.com.br/recupe
 
 # Lista de espera (21/12/2026) — mesma página do cadastro.
 /lista-espera /cadastro.html 200!
+# Simulador público de preço (23/12/2026) — sem login, sem CPF.
+/simulador /simulador.html 200!
+/simulador/ /simulador.html 200!
 /lista-espera/ /cadastro.html 200!
 /admin/lista-espera /admin-waitlist.html 200!
