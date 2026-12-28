@@ -38,6 +38,7 @@
       <!-- Aprovação PJ fora do menu (frente 4): documento exige SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY + bucket nexa-pj-contracts; ver aba Segurança. Página segue em /pj-review por URL direta. -->
       <button data-tab="financeiro">Resgates Pix</button>
       <button data-tab="tesouraria">Controle Financeiro</button>
+      <button data-tab="mesa">Mesa e Arbitragem</button>
       <button data-tab="crm">CRM</button>
       <button data-tab="alertas">Alertas</button>
       <button data-tab="audit">Auditoria</button>
@@ -75,7 +76,8 @@
 
 <div id="toast" class="toast" aria-live="polite"></div>
 <script>sessionStorage.removeItem('nexa_admin_token');</script>
-<script src="/admin.js?v=9"></script>
+<script src="/admin-mesa.js?v=1"></script>
+<script src="/admin.js?v=10"></script>
 <script src="/admin-kyc.js?v=1"></script>
 <script src="/admin-treasury-redemption.js?v=2"></script>
 <script src="/admin-treasury-deposits.js?v=1"></script>

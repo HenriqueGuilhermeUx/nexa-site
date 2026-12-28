@@ -205,6 +205,7 @@ function logout(show = true) {
 }
 
 async function refresh() {
+  if (tab === 'mesa') return render();
   if (!token()) {
     render();
     return;
@@ -430,6 +431,7 @@ function render() {
     checkout: 'Checkout PJ',
     financeiro: 'Resgates Pix',
     tesouraria: 'Controle Financeiro',
+    mesa: 'Mesa e Arbitragem',
     crm: 'CRM',
     alertas: 'Alertas',
     audit: 'Auditoria',
@@ -447,6 +449,11 @@ function render() {
   if (tab === 'checkout') return renderCheckout();
   if (tab === 'financeiro') return renderFinanceiro();
   if (tab === 'tesouraria') return renderTesouraria();
+  if (tab === 'mesa') {
+    if (typeof window.mountMesaAdmin === 'function') return void window.mountMesaAdmin($('content'), token());
+    $('content').textContent = 'Painel da Mesa indisponível.';
+    return;
+  }
   if (tab === 'crm') return renderCrm();
   if (tab === 'alertas') return renderAlertas();
   if (tab === 'audit') return renderAudit();
