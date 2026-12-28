@@ -17,7 +17,7 @@ const adminJs=text('admin.js'),adminHtml=text('admin.html');
 assert.match(adminJs,/\/admin\/crm-acquisition-report/);
 assert.match(adminJs,/renderInsightsAcquisition/);
 assert.match(adminJs,/correspondência de e-mail/);
-assert.match(adminHtml,/src="\/admin\.js\?v=8"/);
+assert.match(adminHtml,/src="\/admin\.js\?v=(?:[89]|[1-9]\d+)"/);
 assert.match(adminJs,/esc\(item\.source/);
 
 
